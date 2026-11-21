@@ -19,6 +19,7 @@ public class BlockChain
     public readonly decimal _targetBlockTime = 2; // Целевое время для нахождения блока в секундах
     public readonly int _adjustmentEveryNBlocks = 3; // Количество блоков, после которых будет происходить корректировка сложности
 
+    private readonly WalletService _walletService;
 
     public BlockChain(int difficulty)
     {
@@ -26,6 +27,7 @@ public class BlockChain
         _hashingService = new HashingService();
         _miningService = new MiningService(_hashingService);
         _difficulty = difficulty; // Устанавливаем сложность майнинга (количество ведущих нулей)
+        _walletService = new WalletService();
         AddGenesisBlock("Genesis Block");
 
     }
@@ -433,18 +435,9 @@ public class BlockChain
     {
         var demoTransactions = new[]
         {
-            _transactionService.CreateTransaction("Alice", "Bob", 10),
-            _transactionService.CreateTransaction("Bob", "Charlie", 5),
-            _transactionService.CreateTransaction("Charlie", "Alice", 2),
-            _transactionService.CreateTransaction("Alice", "Dave", 15),
-            _transactionService.CreateTransaction("Dave", "Bob", 7),
-            _transactionService.CreateTransaction("Bob", "Alice", 3),
-            _transactionService.CreateTransaction("Charlie", "Dave", 11),
-            _transactionService.CreateTransaction("Dave", "Alice", 4),
-            _transactionService.CreateTransaction("Alice", "Charlie", 8),
-            _transactionService.CreateTransaction("Bob", "Dave", 6),
-            _transactionService.CreateTransaction("Dave", "Charlie", 9),
-            _transactionService.CreateTransaction("Charlie", "Bob", 1)
+            _transactionService.CreateTransaction("Alice", "Bob", 10, _walletService.CreateWallet("Alice")),
+            _transactionService.CreateTransaction("Bob", "Charlie", 5, _walletService.CreateWallet("Bob")),
+            _transactionService.CreateTransaction("Charlie", "Alice", 2 , _walletService.CreateWallet("Charlie"))
         };
 
         for (var i = 0; i < demoTransactions.Length; i += 3)

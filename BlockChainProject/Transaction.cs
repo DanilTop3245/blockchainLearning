@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace BlockChainITStep;
 
 public class Transaction
@@ -12,12 +14,17 @@ public class Transaction
 
     public DateTime Timestamp { get; set; }
 
-    public Transaction(string from, string to, decimal amount)
+    public byte[] Signature { get; set; } = Array.Empty<byte>();
+
+    public byte[] PublicKey { get; set; }
+
+    public Transaction(string from, string to, decimal amount, byte[] publicKey)
     {
         Id = Guid.NewGuid().ToString();
         From = from;
         To = to;
         Amount = amount;
+        PublicKey = publicKey;
         Timestamp = DateTime.Now;
     }
 
@@ -29,6 +36,12 @@ public class Transaction
     public override string ToString()
     {
         return $"Transaction ID: {Id}, From: {From}, To: {To}, Amount: {Amount}, Timestamp: {Timestamp}";
+    }
+
+    public byte[] GetDataToSign()
+    {
+        string dataToSign = $"{Id}-{From}-{To}-{Amount}-{Timestamp}";
+        return Encoding.UTF8.GetBytes(dataToSign);
     }
 }
 

@@ -86,6 +86,12 @@ var displayService = new DisplayService();
 var blockChainService = new BlockChain(difficulty);
 var transactionService = new TransactionService();
 var pendingTransactions = new List<Transaction>();
+var walletService = new WalletService();
+
+var bobWallet = walletService.CreateWallet("Bob");
+var aliceWallet = walletService.CreateWallet("Alice");
+walletService.AddWallet(bobWallet);
+walletService.AddWallet(aliceWallet);
 
 while (true)
 {
@@ -106,6 +112,9 @@ while (true)
     Console.WriteLine("14. Search Events by Text");
     Console.WriteLine("15. Change Second Block Data");
     Console.WriteLine("16. Run Blockchain Audit Demo");
+    Console.WriteLine("17. Create wallet");
+    Console.WriteLine("18. Display Wallets");
+    Console.WriteLine("19. Forged Signature Demo");
 
     var option = Console.ReadLine();
     switch (option)
@@ -115,10 +124,44 @@ while (true)
             pendingTransactions.Clear();
             break;
         case "2":
-            Console.Write("Sender: ");
-            var sender = Console.ReadLine() ?? string.Empty;
-            Console.Write("Recipient: ");
-            var receiver = Console.ReadLine() ?? string.Empty;
+            if (walletService.Wallets.Count < 2)
+            {
+                Console.WriteLine("Create at least two wallets first.");
+                break;
+            }
+
+            Console.WriteLine("Available wallets:");
+            walletService.DisplayWallets();
+
+            Console.Write("Sender number: ");
+            if (!int.TryParse(Console.ReadLine(), out var senderNumber))
+            {
+                Console.WriteLine("Sender number must be a number.");
+                break;
+            }
+
+            Console.Write("Recipient number: ");
+            if (!int.TryParse(Console.ReadLine(), out var receiverNumber))
+            {
+                Console.WriteLine("Recipient number must be a number.");
+                break;
+            }
+
+            var senderWallet = walletService.GetWallet(senderNumber - 1);
+            var receiverWallet = walletService.GetWallet(receiverNumber - 1);
+
+            if (senderWallet == null || receiverWallet == null)
+            {
+                Console.WriteLine("Selected wallet does not exist.");
+                break;
+            }
+
+            if (senderWallet.Address == receiverWallet.Address)
+            {
+                Console.WriteLine("Sender and recipient must be different.");
+                break;
+            }
+
             Console.Write("Amount: ");
             if (!decimal.TryParse(Console.ReadLine(), out var amount))
             {
@@ -126,10 +169,20 @@ while (true)
                 break;
             }
 
+            if (amount <= 0)
+            {
+                Console.WriteLine("Amount must be greater than zero.");
+                break;
+            }
+
             try
             {
                 pendingTransactions.Add(
-                    transactionService.CreateTransaction(sender, receiver, amount));
+                    transactionService.CreateTransaction(
+                        senderWallet.Address,
+                        receiverWallet.Address,
+                        amount,
+                        senderWallet));
                 Console.WriteLine("Transaction added.");
             }
             catch (ArgumentException exception)
@@ -248,6 +301,59 @@ while (true)
                 blockChainService.Chain[1].Transactions[0].Amount += 100;
                 Console.WriteLine(
                     "Transaction amount in block 1 was changed.");
+            }
+
+            blockChainService.AuditBlockchain();
+            break;
+        case "17":
+            Console.Write("Wallet Name: ");
+            var walletName = Console.ReadLine() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(walletName))
+            {
+                Console.WriteLine("Wallet name cannot be empty.");
+                break;
+            }
+
+            var newWallet = walletService.CreateWallet(walletName);
+            walletService.AddWallet(newWallet);
+            Console.WriteLine($"Wallet created. Name: {newWallet.Name}, Address: {newWallet.Address}");
+            break;
+        case "18":
+            walletService.DisplayWallets();
+            break;
+        case "19":
+            var forgedTransaction = new BlockChainITStep.Transaction(
+                aliceWallet.Address,
+                bobWallet.Address,
+                50,
+                aliceWallet.PublicKey);
+
+            forgedTransaction.Signature =
+                bobWallet.Sign(forgedTransaction.GetDataToSign());
+
+            var forgedValidation =
+                transactionService.ValidateTransaction(forgedTransaction);
+
+            Console.WriteLine(
+                $"Forged transaction is valid? {forgedValidation.IsValid}");
+            Console.WriteLine($"Reason: {forgedValidation.ErrorMessage}");
+
+            pendingTransactions.Clear();
+            pendingTransactions.Add(forgedTransaction);
+
+            try
+            {
+                await blockChainService.AddBlock(pendingTransactions);
+                pendingTransactions.Clear();
+                Console.WriteLine(
+                    "The forged transaction was added. This should not happen.");
+            }
+            catch (ArgumentException exception)
+            {
+                pendingTransactions.Clear();
+                Console.WriteLine(
+                    $"Blockchain rejected forged transaction: {exception.Message}");
             }
 
             blockChainService.AuditBlockchain();

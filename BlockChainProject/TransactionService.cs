@@ -4,9 +4,11 @@ namespace BlockChainITStep;
 
 public class TransactionService
 {
-    public Transaction CreateTransaction(string sender, string receiver, decimal amount)
+    private readonly WalletService _walletService = new WalletService();
+    public Transaction CreateTransaction(string sender, string receiver, decimal amount, Wallet wallet)
     {
-        var transaction = new Transaction(sender, receiver, amount);
+        var transaction = new Transaction(sender, receiver, amount, wallet.PublicKey);
+        transaction.Signature = wallet.Sign(transaction.GetDataToSign());
         var validationResult = ValidateTransaction(transaction);
         if (!validationResult.IsValid)
         {
@@ -32,6 +34,15 @@ public class TransactionService
         if (transaction.Amount <= 0)
         {
             return (false, "Transaction amount must be greater than zero.");
+        }
+
+        if (transaction.PublicKey == null || transaction.PublicKey.Length == 0)
+        {
+            return (false, "Public key is required for signature verification.");
+        }
+        if (!_walletService.VerifySignature(transaction.GetDataToSign(), transaction.Signature, transaction.PublicKey))
+        {
+            return (false, "Invalid signature.");
         }
 
         return (true, string.Empty);
