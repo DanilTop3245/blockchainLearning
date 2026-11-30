@@ -15,11 +15,16 @@ public class BlockChain
     private readonly HashingService _hashingService;
     private readonly MiningService _miningService;
     private readonly TransactionService _transactionService = new();
+    private readonly BalanceService _balanceService = new();
     private int _difficulty = 1;
+    private readonly decimal _miningReward = 10; // Награда за нахождение блока
+    private const int HalvingInterval = 5;
     public readonly decimal _targetBlockTime = 2; // Целевое время для нахождения блока в секундах
     public readonly int _adjustmentEveryNBlocks = 3; // Количество блоков, после которых будет происходить корректировка сложности
 
+    public Mempool Mempool { get; private set; }
     private readonly WalletService _walletService;
+
 
     public BlockChain(int difficulty)
     {
@@ -28,6 +33,7 @@ public class BlockChain
         _miningService = new MiningService(_hashingService);
         _difficulty = difficulty; // Устанавливаем сложность майнинга (количество ведущих нулей)
         _walletService = new WalletService();
+        Mempool = new Mempool(_transactionService);
         AddGenesisBlock("Genesis Block");
 
     }
@@ -48,19 +54,70 @@ public class BlockChain
         Chain.Add(genesisBlock);
     }
 
-    public async Task AddBlock(List<Transaction> transactions)
+    public void MineBlock(string minerAddress)
     {
+        MineBlockAsync(minerAddress).GetAwaiter().GetResult();
+    }
+
+    public async Task MineBlockAsync(string minerAddress)
+    {
+        if (string.IsNullOrWhiteSpace(minerAddress))
+        {
+            throw new ArgumentException(
+                "Miner address is required.",
+                nameof(minerAddress));
+        }
+
+        var transactionsToMine = Mempool.PeekFairTransactions(5); // Получаем до 5 транзакций из мемпула
+        await AddBlock(transactionsToMine, minerAddress);
+    }
+
+    public async Task AddBlock(List<Transaction> transactions, string minerAddress)
+    {
+        ArgumentNullException.ThrowIfNull(transactions);
+
+        if (string.IsNullOrWhiteSpace(minerAddress))
+        {
+            throw new ArgumentException(
+                "Miner address is required.",
+                nameof(minerAddress));
+        }
+
+        var transactionIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var transaction in transactions)
         {
+            ArgumentNullException.ThrowIfNull(transaction);
+
+            if (!transactionIds.Add(transaction.Id))
+            {
+                throw new ArgumentException(
+                    $"Duplicate transaction Id: {transaction.Id}");
+            }
+
             var validationResult = _transactionService.ValidateTransaction(transaction);
             if (!validationResult.IsValid)
             {
                 throw new ArgumentException(
                     $"Invalid transaction: {validationResult.ErrorMessage}");
             }
+            var balanceCheck = _transactionService.ValidateBalance(
+                transaction,
+                Chain,
+                transactions);
+            if (!balanceCheck.IsValid)
+            {
+                throw new ArgumentException(
+                    $"Invalid transaction: {balanceCheck.ErrorMessage}");
+            }
         }
 
-        var transactionCopy = new List<Transaction>(transactions);
+        var coinbaseTransaction = Transaction.CreateCoinbaseTransaction(minerAddress, GetCurrentReward());
+        var transactionCopy = new List<Transaction>
+        {
+            coinbaseTransaction
+        };
+
+        transactionCopy.AddRange(transactions);
         var lastBlock = Chain[Chain.Count - 1];
         var newBlock = new Block
         {
@@ -68,13 +125,48 @@ public class BlockChain
             Transactions = transactionCopy,
             PrevHash = lastBlock.Hash,
             TimeStamp = DateTime.Now,
-            Author = "Danil" // Устанавливаем автора блока
+            Author = minerAddress
         };
-        
+
         newBlock.DifficultyAtMining = _difficulty; // Сохраняем текущую сложность майнинга в блоке
         await _miningService.MineBlockAsync(newBlock, _difficulty);
         Chain.Add(newBlock);
+        Mempool.RemoveTransactions(transactionCopy
+            .Where(transaction => !transaction.IsCoinbase)
+            .ToList());
         AdjustDifficulty(); // Корректируем сложность после добавления нового блока
+    }
+
+    public decimal GetCurrentReward()
+    {
+        var minedBlocks = Math.Max(0, Chain.Count - 1);
+        var halvingCount = minedBlocks / HalvingInterval;
+        var reward = _miningReward;
+
+        for (var i = 0; i < halvingCount; i++)
+        {
+            reward /= 2;
+        }
+
+        return reward;
+    }
+
+    public decimal GetTotalMinedCoins()
+    {
+        decimal totalMinedCoins = 0;
+
+        foreach (var block in Chain)
+        {
+            foreach (var transaction in block.Transactions)
+            {
+                if (transaction.IsCoinbase)
+                {
+                    totalMinedCoins += transaction.Amount;
+                }
+            }
+        }
+
+        return totalMinedCoins;
     }
 
     public async Task AddEventBlock(string data)
@@ -431,6 +523,12 @@ public class BlockChain
         }
     }
 
+    // get balance
+    public decimal GetBalance(string address)
+    {
+        return _balanceService.GetBalance(address, Chain);
+    }
+
     public async Task CreateDemoChainAsync()
     {
         var demoTransactions = new[]
@@ -442,7 +540,9 @@ public class BlockChain
 
         for (var i = 0; i < demoTransactions.Length; i += 3)
         {
-            await AddBlock(new List<Transaction>(demoTransactions[i..(i + 3)]));
+            await AddBlock(
+                new List<Transaction>(demoTransactions[i..(i + 3)]),
+                "Miner");
         }
     }
 

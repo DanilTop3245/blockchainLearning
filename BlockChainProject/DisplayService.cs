@@ -4,14 +4,63 @@ public class DisplayService
 {
     public void DisplayChain(BlockChain blockChain)
     {
+        ArgumentNullException.ThrowIfNull(blockChain);
+
+        Console.WriteLine($"Blockchain ({blockChain.Chain.Count} blocks):");
+        if (blockChain.Chain.Count == 0)
+        {
+            Console.WriteLine("The blockchain is empty.");
+            return;
+        }
+
         foreach (var block in blockChain.Chain)
         {
             DisplayBlock(block);
         }
     }
 
+    public void DisplayMempool(Mempool mempool)
+    {
+        ArgumentNullException.ThrowIfNull(mempool);
+
+        Console.WriteLine($"Mempool ({mempool.Count} transactions):");
+        if (mempool.Count == 0)
+        {
+            Console.WriteLine("The mempool is empty.");
+            return;
+        }
+
+        foreach (var transaction in mempool.Pending)
+        {
+            Console.WriteLine(transaction);
+        }
+
+        Console.WriteLine(new string('-', 30));
+    }
+
+    public void DisplayMempool(IReadOnlyCollection<Transaction> transactions)
+    {
+        ArgumentNullException.ThrowIfNull(transactions);
+
+        Console.WriteLine($"Mempool ({transactions.Count} transactions):");
+        if (transactions.Count == 0)
+        {
+            Console.WriteLine("The mempool is empty.");
+            return;
+        }
+
+        foreach (var transaction in transactions)
+        {
+            Console.WriteLine(transaction);
+        }
+
+        Console.WriteLine(new string('-', 30));
+    }
+
     public void DisplayBlock(Block block)
     {
+        ArgumentNullException.ThrowIfNull(block);
+
         Console.WriteLine($"Block Index: {block.Index}");
         Console.WriteLine($"Data: {block.Data}");
         Console.WriteLine($"Timestamp: {block.TimeStamp}");
@@ -19,6 +68,8 @@ public class DisplayService
         Console.WriteLine($"Block Hash: {block.Hash}");
         Console.WriteLine($"Author: {block.Author}");
         Console.WriteLine($"Nonce: {block.Nonce}");
+        Console.WriteLine($"Difficulty: {block.DifficultyAtMining}");
+        Console.WriteLine($"Attempts: {block.Attempts}");
         Console.WriteLine($"Mining Duration: {block.MiningDuration} seconds");
 
         foreach (var transaction in block.Transactions)
@@ -30,5 +81,30 @@ public class DisplayService
         }
 
         Console.WriteLine(new string('-', 30));
+    }
+
+    public void PrintTransactionHistory(BlockChain blockChain, Wallet wallet)
+    {
+        var transactions = blockChain.Chain
+            .SelectMany(b => b.Transactions)
+            .Where(t => t.From == wallet.Address || t.To == wallet.Address)
+            .ToList();
+
+        if (transactions.Count == 0)
+        {
+            Console.WriteLine("No transactions found for this wallet.");
+            return;
+        }
+
+        Console.WriteLine($"Transaction history for wallet {wallet.Name}:");
+        foreach (var transaction in transactions)
+        {
+            Console.WriteLine(
+                $"Transaction ID: {transaction.Id}, " +
+                $"From: {transaction.From}, " +
+                $"To: {transaction.To}, " +
+                $"Amount: {transaction.Amount}, " +
+                $"Timestamp: {transaction.Timestamp}");
+        }
     }
 }

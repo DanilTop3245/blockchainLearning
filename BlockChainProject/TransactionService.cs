@@ -5,6 +5,7 @@ namespace BlockChainITStep;
 public class TransactionService
 {
     private readonly WalletService _walletService = new WalletService();
+    private readonly BalanceService _balanceService = new BalanceService();
     public Transaction CreateTransaction(string sender, string receiver, decimal amount, Wallet wallet)
     {
         var transaction = new Transaction(sender, receiver, amount, wallet.PublicKey);
@@ -21,6 +22,21 @@ public class TransactionService
     public (bool IsValid, string ErrorMessage) ValidateTransaction(
         Transaction transaction)
     {
+        if (transaction.IsCoinbase)
+        {
+            if (string.IsNullOrWhiteSpace(transaction.To))
+            {
+                return (false, "Coinbase recipient address is required.");
+            }
+
+            if (transaction.Amount <= 0)
+            {
+                return (false, "Coinbase transaction amount must be greater than zero.");
+            }
+
+            return (true, string.Empty);
+        }
+
         if (string.IsNullOrWhiteSpace(transaction.From))
         {
             return (false, "Sender address is required.");
@@ -43,6 +59,43 @@ public class TransactionService
         if (!_walletService.VerifySignature(transaction.GetDataToSign(), transaction.Signature, transaction.PublicKey))
         {
             return (false, "Invalid signature.");
+        }
+
+        return (true, string.Empty);
+    }
+
+    public (bool IsValid, string ErrorMessage) ValidateBalance(Transaction transaction, List<Block> chain)
+    {
+        return ValidateBalance(transaction, chain, new List<Transaction>());
+    }
+
+    public (bool IsValid, string ErrorMessage) ValidateBalance(
+        Transaction transaction,
+        List<Block> chain,
+        List<Transaction> mempool)
+    {
+        if (transaction.IsCoinbase)
+        {
+            return (true, string.Empty);
+        }
+
+        var otherPendingTransactions = mempool
+            .Where(pendingTransaction => pendingTransaction.Id != transaction.Id)
+            .ToList();
+
+        if (!_balanceService.HasSufficientBalance(
+                transaction.From,
+                transaction.Amount,
+                chain,
+                otherPendingTransactions))
+        {
+            return (false, "Insufficient balance for the transaction.");
+        }
+
+        var validationResult = ValidateTransaction(transaction);
+        if (!validationResult.IsValid)
+        {
+            return (false, validationResult.ErrorMessage);
         }
 
         return (true, string.Empty);

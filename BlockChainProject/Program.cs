@@ -85,16 +85,46 @@ const int difficulty = 1;
 var displayService = new DisplayService();
 var blockChainService = new BlockChain(difficulty);
 var transactionService = new TransactionService();
-var pendingTransactions = new List<Transaction>();
 var walletService = new WalletService();
+var balanceService = new BalanceService();
 
 var bobWallet = walletService.CreateWallet("Bob");
 var aliceWallet = walletService.CreateWallet("Alice");
 walletService.AddWallet(bobWallet);
 walletService.AddWallet(aliceWallet);
 
+Wallet? SelectMinerWallet()
+{
+    Console.WriteLine("Select miner wallet:");
+    walletService.DisplayWallets();
+    Console.Write("Miner number: ");
+
+    if (!int.TryParse(Console.ReadLine(), out var minerNumber))
+    {
+        Console.WriteLine("Miner number must be a number.");
+        return null;
+    }
+
+    var minerWallet = walletService.GetWallet(minerNumber - 1);
+    if (minerWallet == null)
+    {
+        Console.WriteLine("Selected miner wallet does not exist.");
+    }
+
+    return minerWallet;
+}
+
+void PrintSeparator(string title)
+{
+    Console.WriteLine();
+    Console.WriteLine(new string('=', 50));
+    Console.WriteLine(title);
+    Console.WriteLine(new string('=', 50));
+}
+
 while (true)
 {
+    PrintSeparator("MENU");
     Console.WriteLine("Select an option:");
     Console.WriteLine("1. Mine Block");
     Console.WriteLine("2. Add Transaction");
@@ -115,13 +145,24 @@ while (true)
     Console.WriteLine("17. Create wallet");
     Console.WriteLine("18. Display Wallets");
     Console.WriteLine("19. Forged Signature Demo");
+    Console.WriteLine("20. Check Balance");
+    Console.WriteLine("21. Print Transaction History");
+    Console.WriteLine("22. Create 20 Demo Transactions (Alice -> Bob, 10 coins)");
+    Console.WriteLine("23. Display Mempool");
+    Console.WriteLine("24. Mining Statistics");
 
     var option = Console.ReadLine();
+    PrintSeparator($"RESULT / OPTION {option}");
     switch (option)
     {
         case "1":
-            await blockChainService.AddBlock(pendingTransactions);
-            pendingTransactions.Clear();
+            var minerWallet = SelectMinerWallet();
+            if (minerWallet == null)
+            {
+                break;
+            }
+
+            await blockChainService.MineBlockAsync(minerWallet.Address);
             break;
         case "2":
             if (walletService.Wallets.Count < 2)
@@ -177,12 +218,30 @@ while (true)
 
             try
             {
-                pendingTransactions.Add(
-                    transactionService.CreateTransaction(
-                        senderWallet.Address,
-                        receiverWallet.Address,
-                        amount,
-                        senderWallet));
+                var transaction = transactionService.CreateTransaction(
+                    senderWallet.Address,
+                    receiverWallet.Address,
+                    amount,
+                    senderWallet);
+                var balanceCheck = transactionService.ValidateBalance(
+                    transaction,
+                    blockChainService.Chain,
+                    blockChainService.Mempool.Pending.ToList());
+
+                if (!balanceCheck.IsValid)
+                {
+                    Console.WriteLine(balanceCheck.ErrorMessage);
+                    break;
+                }
+
+                var mempoolResult =
+                    blockChainService.Mempool.AddTransaction(transaction);
+                if (!mempoolResult.isValid)
+                {
+                    Console.WriteLine(mempoolResult.errorMessage);
+                    break;
+                }
+
                 Console.WriteLine("Transaction added.");
             }
             catch (ArgumentException exception)
@@ -192,16 +251,32 @@ while (true)
             break;
         case "3":
             displayService.DisplayChain(blockChainService);
+            displayService.DisplayMempool(blockChainService.Mempool);
             break;
         case "4":
             var isValid = blockChainService.IsChainValid();
             Console.WriteLine($"Is blockchain valid? {isValid}");
             break;
         case "5":
+            var batchMinerWallet = SelectMinerWallet();
+            if (batchMinerWallet == null)
+            {
+                break;
+            }
+
             for (var i = 0; i < 20; i++)
             {
-                await blockChainService.AddBlock(pendingTransactions);
-                pendingTransactions.Clear();
+                var transactionsToMine =
+                    blockChainService.Mempool.PeekTransaction(5);
+
+                if (transactionsToMine.Count == 0)
+                {
+                    break;
+                }
+
+                await blockChainService.AddBlock(
+                    transactionsToMine,
+                    batchMinerWallet.Address);
             }
             break;
         case "6":
@@ -339,29 +414,132 @@ while (true)
                 $"Forged transaction is valid? {forgedValidation.IsValid}");
             Console.WriteLine($"Reason: {forgedValidation.ErrorMessage}");
 
-            pendingTransactions.Clear();
-            pendingTransactions.Add(forgedTransaction);
-
             try
             {
-                await blockChainService.AddBlock(pendingTransactions);
-                pendingTransactions.Clear();
+                await blockChainService.AddBlock(
+                    new List<Transaction> { forgedTransaction },
+                    aliceWallet.Address);
                 Console.WriteLine(
                     "The forged transaction was added. This should not happen.");
             }
             catch (ArgumentException exception)
             {
-                pendingTransactions.Clear();
                 Console.WriteLine(
                     $"Blockchain rejected forged transaction: {exception.Message}");
             }
 
             blockChainService.AuditBlockchain();
             break;
+        case "20":
+            foreach (var wallet in walletService.Wallets)
+            {
+                decimal balance = 0;
+
+                foreach (var block in blockChainService.Chain)
+                {
+                    foreach (var transaction in block.Transactions)
+                    {
+                        if (transaction.To == wallet.Address)
+                        {
+                            balance += transaction.Amount;
+                        }
+
+                        if (transaction.From == wallet.Address)
+                        {
+                            balance -= transaction.Amount;
+                        }
+                    }
+                }
+
+                Console.WriteLine($"{wallet.Name}: {balance}");
+            }
+            break;
+        case "21":
+            if (walletService.Wallets.Count == 0)
+            {
+                Console.WriteLine("No wallets found.");
+                break;
+            }
+
+            walletService.DisplayWallets();
+            Console.Write("Wallet number: ");
+
+            if (!int.TryParse(Console.ReadLine(), out var walletNumber))
+            {
+                Console.WriteLine("Wallet number must be a number.");
+                break;
+            }
+
+            var selectedWallet = walletService.GetWallet(walletNumber - 1);
+            if (selectedWallet == null)
+            {
+                Console.WriteLine("Selected wallet does not exist.");
+                break;
+            }
+
+            displayService.PrintTransactionHistory(
+                blockChainService,
+                selectedWallet);
+            break;
+        case "22":
+            var demoAliceWallet = walletService.Wallets.FirstOrDefault(
+                wallet => wallet.Name == "Alice");
+            var demoBobWallet = walletService.Wallets.FirstOrDefault(
+                wallet => wallet.Name == "Bob");
+
+            if (demoAliceWallet == null)
+            {
+                demoAliceWallet = walletService.CreateWallet("Alice");
+                walletService.AddWallet(demoAliceWallet);
+            }
+
+            if (demoBobWallet == null)
+            {
+                demoBobWallet = walletService.CreateWallet("Bob");
+                walletService.AddWallet(demoBobWallet);
+            }
+
+            var createdDemoTransactions = 0;
+
+            for (var i = 0; i < 20; i++)
+            {
+                var demoTransaction = transactionService.CreateTransaction(
+                    demoAliceWallet.Address,
+                    demoBobWallet.Address,
+                    10,
+                    demoAliceWallet);
+
+                var result =
+                    blockChainService.Mempool.AddTransaction(demoTransaction);
+
+                if (result.isValid)
+                {
+                    createdDemoTransactions++;
+                }
+                else
+                {
+                    Console.WriteLine(
+                        $"Transaction {i + 1} was rejected: {result.errorMessage}");
+                }
+            }
+
+            Console.WriteLine(
+                $"Created {createdDemoTransactions} demo transactions " +
+                $"from Alice to Bob (10 coins each).");
+            displayService.DisplayMempool(blockChainService.Mempool);
+            break;
+        case "23":
+            displayService.DisplayMempool(blockChainService.Mempool);
+            break;
+        case "24":
+            Console.WriteLine(
+                $"Total coins created: {blockChainService.GetTotalMinedCoins()}");
+            break;
         default:
             Console.WriteLine("Invalid option.");
             break;
     }
+    PrintSeparator("END OF RESULT");
 }
 
 

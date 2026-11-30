@@ -16,9 +16,11 @@ public class Transaction
 
     public byte[] Signature { get; set; } = Array.Empty<byte>();
 
-    public byte[] PublicKey { get; set; }
+    public byte[]? PublicKey { get; set; }
 
-    public Transaction(string from, string to, decimal amount, byte[] publicKey)
+    public bool IsCoinbase {get; set;}
+
+    public Transaction(string from, string to, decimal amount, byte[]? publicKey)
     {
         Id = Guid.NewGuid().ToString();
         From = from;
@@ -43,5 +45,13 @@ public class Transaction
         string dataToSign = $"{Id}-{From}-{To}-{Amount}-{Timestamp}";
         return Encoding.UTF8.GetBytes(dataToSign);
     }
+
+    public static Transaction CreateCoinbaseTransaction(string minerAddress, decimal amount)
+    {
+        var tx = new Transaction("Coinbase", minerAddress, amount, null);
+        tx.IsCoinbase = true;
+        return tx;
+    }
 }
+
 
