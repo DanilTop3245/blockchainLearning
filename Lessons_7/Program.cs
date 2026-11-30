@@ -216,6 +216,9 @@ while (true)
                 break;
             }
 
+            PrintExpiredTransactionsRemoved(
+                blockChainService.Mempool.RemoveExpiredTransactions());
+
             try
             {
                 var transaction = transactionService.CreateTransaction(
@@ -482,6 +485,9 @@ while (true)
                 selectedWallet);
             break;
         case "22":
+            PrintExpiredTransactionsRemoved(
+                blockChainService.Mempool.RemoveExpiredTransactions());
+
             var demoAliceWallet = walletService.Wallets.FirstOrDefault(
                 wallet => wallet.Name == "Alice");
             var demoBobWallet = walletService.Wallets.FirstOrDefault(
@@ -540,6 +546,16 @@ while (true)
             break;
     }
     PrintSeparator("END OF RESULT");
+}
+
+void PrintExpiredTransactionsRemoved(
+    IReadOnlyCollection<Transaction> expiredTransactions)
+{
+    if (expiredTransactions.Count > 0)
+    {
+        Console.WriteLine(
+            $"Expired transactions removed: {expiredTransactions.Count}");
+    }
 }
 
 

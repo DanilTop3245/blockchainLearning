@@ -68,8 +68,9 @@ public class BlockChain
                 nameof(minerAddress));
         }
 
+        PrintExpiredTransactionsRemoved(Mempool.RemoveExpiredTransactions());
         var transactionsToMine = Mempool.PeekFairTransactions(5); // Получаем до 5 транзакций из мемпула
-        await AddBlock(transactionsToMine, minerAddress);
+        await AddBlockCore(transactionsToMine, minerAddress);
     }
 
     public async Task AddBlock(List<Transaction> transactions, string minerAddress)
@@ -83,6 +84,24 @@ public class BlockChain
                 nameof(minerAddress));
         }
 
+        var expiredTransactions = Mempool.RemoveExpiredTransactions();
+        PrintExpiredTransactionsRemoved(expiredTransactions);
+        var expiredTransactionIds = expiredTransactions
+            .Select(transaction => transaction.Id)
+            .ToHashSet(StringComparer.Ordinal);
+        var transactionsToMine = transactions
+            .Where(transaction =>
+                transaction == null ||
+                !expiredTransactionIds.Contains(transaction.Id))
+            .ToList();
+
+        await AddBlockCore(transactionsToMine, minerAddress);
+    }
+
+    private async Task AddBlockCore(
+        List<Transaction> transactions,
+        string minerAddress)
+    {
         var transactionIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var transaction in transactions)
         {
@@ -135,6 +154,16 @@ public class BlockChain
             .Where(transaction => !transaction.IsCoinbase)
             .ToList());
         AdjustDifficulty(); // Корректируем сложность после добавления нового блока
+    }
+
+    private static void PrintExpiredTransactionsRemoved(
+        IReadOnlyCollection<Transaction> expiredTransactions)
+    {
+        if (expiredTransactions.Count > 0)
+        {
+            Console.WriteLine(
+                $"Expired transactions removed: {expiredTransactions.Count}");
+        }
     }
 
     public decimal GetCurrentReward()

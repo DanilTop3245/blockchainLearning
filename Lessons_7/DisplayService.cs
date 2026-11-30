@@ -33,6 +33,8 @@ public class DisplayService
         foreach (var transaction in mempool.Pending)
         {
             Console.WriteLine(transaction);
+            Console.WriteLine(
+                $"Waiting time: {mempool.GetWaitingTime(transaction).TotalSeconds:F1} seconds");
         }
 
         Console.WriteLine(new string('-', 30));
