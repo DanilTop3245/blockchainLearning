@@ -7,16 +7,15 @@ public class HashingService
 {
     public string ComputeBlockHash(Block block)
     {
-        var stringTransactionsRaw = string.Concat(block.Transactions.Select(t => t.ToRawString()));
         // Формируем хеш данных блока для хеширования
         var blockData =
             $"{block.Index}{block.PrevHash}{block.TimeStamp}" +
-            $"{stringTransactionsRaw}{block.Data}{block.Author}" +
+            $"{block.MerkleRoot}{block.Data}{block.Author}" +
             $"{block.Nonce}{block.DifficultyAtMining}";
         return ComputeHash(blockData);
     }
 
-    private string ComputeHash(string data)
+    public string ComputeHash(string data)
     {
         // В криптосумму SHA256 для обмена хешу
         using (var sha256 = SHA256.Create())

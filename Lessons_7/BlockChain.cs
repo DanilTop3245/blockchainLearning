@@ -14,6 +14,7 @@ public class BlockChain
     public List<Block> Chain { get; set; }
     private readonly HashingService _hashingService;
     private readonly MiningService _miningService;
+    private readonly MerkleService _merkleService;
     private readonly TransactionService _transactionService = new();
     private readonly BalanceService _balanceService = new();
     private int _difficulty = 1;
@@ -31,6 +32,7 @@ public class BlockChain
         Chain = new List<Block>();
         _hashingService = new HashingService();
         _miningService = new MiningService(_hashingService);
+        _merkleService = new MerkleService(_hashingService);
         _difficulty = difficulty; // Устанавливаем сложность майнинга (количество ведущих нулей)
         _walletService = new WalletService();
         Mempool = new Mempool(_transactionService);
@@ -50,6 +52,8 @@ public class BlockChain
             Author = "Dani" // Устанавливаем автора генезис-блока
         };
 
+        genesisBlock.MerkleRoot =
+            _merkleService.ComputeMerkleRoot(genesisBlock.Transactions);
         genesisBlock.Hash = _hashingService.ComputeBlockHash(genesisBlock);
         Chain.Add(genesisBlock);
     }
@@ -69,7 +73,7 @@ public class BlockChain
         }
 
         PrintExpiredTransactionsRemoved(Mempool.RemoveExpiredTransactions());
-        var transactionsToMine = Mempool.PeekFairTransactions(5); // Получаем до 5 транзакций из мемпула
+        var transactionsToMine = Mempool.PeekTransactions(5);
         await AddBlockCore(transactionsToMine, minerAddress);
     }
 
@@ -119,6 +123,12 @@ public class BlockChain
                 throw new ArgumentException(
                     $"Invalid transaction: {validationResult.ErrorMessage}");
             }
+            if (transaction.IsCoinbase)
+            {
+                throw new ArgumentException(
+                    "Coinbase transactions can only be created while mining.");
+            }
+
             var balanceCheck = _transactionService.ValidateBalance(
                 transaction,
                 Chain,
@@ -130,7 +140,10 @@ public class BlockChain
             }
         }
 
-        var coinbaseTransaction = Transaction.CreateCoinbaseTransaction(minerAddress, GetCurrentReward());
+        var totalFees = transactions.Sum(transaction => transaction.Fee);
+        var coinbaseTransaction = Transaction.CreateCoinbaseTransaction(
+            minerAddress,
+            GetCurrentReward() + totalFees);
         var transactionCopy = new List<Transaction>
         {
             coinbaseTransaction
@@ -143,6 +156,7 @@ public class BlockChain
             Index = lastBlock.Index + 1,
             Transactions = transactionCopy,
             PrevHash = lastBlock.Hash,
+            MerkleRoot = _merkleService.ComputeMerkleRoot(transactionCopy),
             TimeStamp = DateTime.Now,
             Author = minerAddress
         };
@@ -190,7 +204,7 @@ public class BlockChain
             {
                 if (transaction.IsCoinbase)
                 {
-                    totalMinedCoins += transaction.Amount;
+                    totalMinedCoins += transaction.Amount - transaction.Fee;
                 }
             }
         }
@@ -211,6 +225,7 @@ public class BlockChain
             Index = lastBlock.Index + 1,
             Data = data,
             PrevHash = lastBlock.Hash,
+            MerkleRoot = _merkleService.ComputeMerkleRoot(new List<Transaction>()),
             TimeStamp = DateTime.Now,
             Author = "Danil"
         };
@@ -226,6 +241,11 @@ public class BlockChain
         for (int i = 0; i < Chain.Count; i++)
         {
             var currentBlock = Chain[i];
+            if (!HasValidMerkleRoot(currentBlock))
+            {
+                return false;
+            }
+
             var expectedHash = _hashingService.ComputeBlockHash(currentBlock);
 
             if (currentBlock.Hash != expectedHash)
@@ -277,6 +297,12 @@ public class BlockChain
         {
             var currentBlock = Chain[i];
             var expectedHash = _hashingService.ComputeBlockHash(currentBlock);
+
+            if (!HasValidMerkleRoot(currentBlock))
+            {
+                errors.Add(
+                    $"Block {currentBlock.Index}: Merkle root mismatch.");
+            }
 
             if (currentBlock.Hash != expectedHash)
             {
@@ -456,6 +482,14 @@ public class BlockChain
         {
             var currentBlock = Chain[i];
 
+            if (!HasValidMerkleRoot(currentBlock))
+            {
+                Console.WriteLine(
+                    $"Invalid block found at index {currentBlock.Index}: " +
+                    "Merkle root mismatch.");
+                return;
+            }
+
             // Проверка хеша текущего блока
             if (currentBlock.Hash != _hashingService.ComputeBlockHash(currentBlock))
             {
@@ -499,6 +533,12 @@ public class BlockChain
         }
 
         Console.WriteLine("No invalid blocks found in the chain.");
+    }
+
+    private bool HasValidMerkleRoot(Block block)
+    {
+        return block.MerkleRoot ==
+            _merkleService.ComputeMerkleRoot(block.Transactions);
     }
 
     public void FindTransactionById(string id)
@@ -562,9 +602,9 @@ public class BlockChain
     {
         var demoTransactions = new[]
         {
-            _transactionService.CreateTransaction("Alice", "Bob", 10, _walletService.CreateWallet("Alice")),
-            _transactionService.CreateTransaction("Bob", "Charlie", 5, _walletService.CreateWallet("Bob")),
-            _transactionService.CreateTransaction("Charlie", "Alice", 2 , _walletService.CreateWallet("Charlie"))
+            _transactionService.CreateTransaction("Alice", "Bob", 10, 0, _walletService.CreateWallet("Alice")),
+            _transactionService.CreateTransaction("Bob", "Charlie", 5, 0, _walletService.CreateWallet("Bob")),
+            _transactionService.CreateTransaction("Charlie", "Alice", 2, 0, _walletService.CreateWallet("Charlie"))
         };
 
         for (var i = 0; i < demoTransactions.Length; i += 3)

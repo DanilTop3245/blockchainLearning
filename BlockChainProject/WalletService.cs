@@ -14,10 +14,10 @@ public class WalletService
         return new Wallet(name, address, publicKey, privateKey);
     }
 
-    private string GetAddress(byte[] publicKey)
+    public string GetAddress(byte[] publicKey)
     {
         byte[] hash = SHA256.Create().ComputeHash(publicKey);
-        return Convert.ToHexString(hash).ToLower()[..10];
+        return Convert.ToHexString(hash).ToLower()[..40];
     }
 
     public void AddWallet(Wallet wallet)
@@ -55,5 +55,11 @@ public class WalletService
         using var ecdsa = ECDsa.Create();
         ecdsa.ImportSubjectPublicKeyInfo(publicKey, out _);
         return ecdsa.VerifyData(data, signature, HashAlgorithmName.SHA256);
+    }
+
+    public static bool IsValidAddress(string address)
+    {
+        // Check if the address is a valid hexadecimal string of length 40
+        return address.Length == 40 && address.All(c => Uri.IsHexDigit(c));
     }
 }

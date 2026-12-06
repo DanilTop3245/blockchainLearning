@@ -12,6 +12,8 @@ public class Transaction
 
     public decimal Amount { get; set; }
 
+    public decimal Fee { get; set; }
+
     public DateTime Timestamp { get; set; }
 
     public byte[] Signature { get; set; } = Array.Empty<byte>();
@@ -20,29 +22,36 @@ public class Transaction
 
     public bool IsCoinbase {get; set;}
 
-    public Transaction(string from, string to, decimal amount, byte[]? publicKey)
+    public Transaction(
+        string from,
+        string to,
+        decimal amount,
+        byte[]? publicKey,
+        decimal fee = 0)
     {
         Id = Guid.NewGuid().ToString();
         From = from;
         To = to;
         Amount = amount;
+        Fee = fee;
         PublicKey = publicKey;
         Timestamp = DateTime.Now;
     }
 
     public string ToRawString()
     {
-        return $"{Id}-{From}-{To}-{Amount}-{Timestamp}";
+        return $"{Id}-{From}-{To}-{Amount}-{Fee}-{Timestamp}";
     }
 
     public override string ToString()
     {
-        return $"Transaction ID: {Id}, From: {From}, To: {To}, Amount: {Amount}, Timestamp: {Timestamp}";
+        return $"Transaction ID: {Id}, From: {From}, To: {To}, " +
+            $"Amount: {Amount}, Fee: {Fee}, Timestamp: {Timestamp}";
     }
 
     public byte[] GetDataToSign()
     {
-        string dataToSign = $"{Id}-{From}-{To}-{Amount}-{Timestamp}";
+        string dataToSign = $"{Id}-{From}-{To}-{Amount}-{Fee}-{Timestamp}";
         return Encoding.UTF8.GetBytes(dataToSign);
     }
 

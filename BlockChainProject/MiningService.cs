@@ -41,7 +41,10 @@ public class MiningService
         }
     }
 
-     public async Task MineBlockAsync(Block block, int difficulty)
+     public async Task MineBlockAsync(
+        Block block,
+        int difficulty,
+        bool showMiningDetails = true)
     {
         if (difficulty <= 0)
         {
@@ -69,6 +72,7 @@ public class MiningService
                     Transactions = block.Transactions,
                     Data = block.Data,
                     PrevHash = block.PrevHash,
+                    MerkleRoot = block.MerkleRoot,
                     TimeStamp = block.TimeStamp,
                     Author = block.Author,
                     DifficultyAtMining = block.DifficultyAtMining
@@ -104,6 +108,10 @@ public class MiningService
         block.MiningDuration = (decimal)startTime.Elapsed.TotalSeconds;
         block.Nonce = resultNonce;
         block.Hash = resultHash;
-        Console.WriteLine($"Block mined! Nonce: {block.Nonce}, Hash: {block.Hash}");
+        if (showMiningDetails)
+        {
+            Console.WriteLine(
+                $"Block mined! Nonce: {block.Nonce}, Hash: {block.Hash}");
+        }
     }
 }

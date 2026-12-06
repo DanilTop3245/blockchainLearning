@@ -17,6 +17,8 @@ public class Block
     // Хеш предыдущего блока
     public string PrevHash { get; set; } = string.Empty;
 
+    public string MerkleRoot { get; set; } = string.Empty;
+
     public DateTime TimeStamp { get; set; }
 
     public string Author { get; set; } = string.Empty;
@@ -31,3 +33,4 @@ public class Block
     public long Attempts { get; set; } // Количество попыток майнинга блока
 
 }
+

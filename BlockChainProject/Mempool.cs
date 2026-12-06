@@ -64,40 +64,16 @@ public class Mempool
         return Stopwatch.GetElapsedTime(addedAt);
     }
 
-    public List<Transaction> PeekTransaction(int maxTransactions)
+    public List<Transaction> PeekTransactions(int maxTransactions)
     {
-        return _transactions.Take(maxTransactions).ToList();
-    }
-
-    public List<Transaction> PeekFairTransactions(int maxTransaction)
-    {
-        if (maxTransaction <= 0 || _transactions.Count == 0)
+        if (maxTransactions <= 0 || _transactions.Count == 0)
         {
             return new List<Transaction>();
         }
-        var result = new List<Transaction>();
-        var remaining = new List<Transaction>(_transactions);
-
-        var firstTransactionBySender = remaining
-            .GroupBy(t => t.From)
-            .Select(g => g.First())
+        return _transactions
+            .OrderByDescending(transaction => transaction.Fee)
+            .Take(maxTransactions)
             .ToList();
-        foreach (var t in firstTransactionBySender)
-        {
-            if (result.Count == maxTransaction)
-            {
-                break;
-            }
-            result.Add(t);
-            remaining.Remove(t);
-        }
-
-        if (result.Count < maxTransaction)
-        {
-            result.AddRange(remaining.Take(maxTransaction - result.Count));
-        }
-
-        return result;  
     }
 
     public void RemoveTransactions(List<Transaction> transactionsToRemove)

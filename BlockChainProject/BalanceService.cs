@@ -12,7 +12,7 @@ public class BalanceService
             {
                 if (transaction.From == address)
                 {
-                    balance -= transaction.Amount;
+                    balance -= transaction.Amount + transaction.Fee;
                 }
 
                 if (transaction.To == address)
@@ -27,6 +27,7 @@ public class BalanceService
     public bool HasSufficientBalance(
         string address,
         decimal amount,
+        decimal fee,
         List<Block> chain,
         List<Transaction> mempool)
     {
@@ -36,10 +37,10 @@ public class BalanceService
         {
             if (transaction.From == address)
             {
-                balance -= transaction.Amount;
+                balance -= transaction.Amount + transaction.Fee;
             }
         }
 
-        return balance >= amount;
+        return balance >= amount + fee;
     }
 }

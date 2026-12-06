@@ -6,9 +6,19 @@ public class TransactionService
 {
     private readonly WalletService _walletService = new WalletService();
     private readonly BalanceService _balanceService = new BalanceService();
-    public Transaction CreateTransaction(string sender, string receiver, decimal amount, Wallet wallet)
+    public Transaction CreateTransaction(
+        string sender,
+        string receiver,
+        decimal amount,
+        decimal fee,
+        Wallet wallet)
     {
-        var transaction = new Transaction(sender, receiver, amount, wallet.PublicKey);
+        var transaction = new Transaction(
+            sender,
+            receiver,
+            amount,
+            wallet.PublicKey,
+            fee);
         transaction.Signature = wallet.Sign(transaction.GetDataToSign());
         var validationResult = ValidateTransaction(transaction);
         if (!validationResult.IsValid)
@@ -34,6 +44,11 @@ public class TransactionService
                 return (false, "Coinbase transaction amount must be greater than zero.");
             }
 
+            if (transaction.Fee != 0)
+            {
+                return (false, "Coinbase transaction fee must be zero.");
+            }
+
             return (true, string.Empty);
         }
 
@@ -50,6 +65,11 @@ public class TransactionService
         if (transaction.Amount <= 0)
         {
             return (false, "Transaction amount must be greater than zero.");
+        }
+
+        if (transaction.Fee < 0)
+        {
+            return (false, "Transaction fee cannot be negative.");
         }
 
         if (transaction.PublicKey == null || transaction.PublicKey.Length == 0)
@@ -86,6 +106,7 @@ public class TransactionService
         if (!_balanceService.HasSufficientBalance(
                 transaction.From,
                 transaction.Amount,
+                transaction.Fee,
                 chain,
                 otherPendingTransactions))
         {

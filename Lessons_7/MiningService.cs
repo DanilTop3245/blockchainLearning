@@ -69,6 +69,7 @@ public class MiningService
                     Transactions = block.Transactions,
                     Data = block.Data,
                     PrevHash = block.PrevHash,
+                    MerkleRoot = block.MerkleRoot,
                     TimeStamp = block.TimeStamp,
                     Author = block.Author,
                     DifficultyAtMining = block.DifficultyAtMining

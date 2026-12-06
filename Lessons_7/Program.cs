@@ -216,6 +216,19 @@ while (true)
                 break;
             }
 
+            Console.Write("Fee: ");
+            if (!decimal.TryParse(Console.ReadLine(), out var fee))
+            {
+                Console.WriteLine("Fee must be a number.");
+                break;
+            }
+
+            if (fee < 0)
+            {
+                Console.WriteLine("Fee cannot be negative.");
+                break;
+            }
+
             PrintExpiredTransactionsRemoved(
                 blockChainService.Mempool.RemoveExpiredTransactions());
 
@@ -225,6 +238,7 @@ while (true)
                     senderWallet.Address,
                     receiverWallet.Address,
                     amount,
+                    fee,
                     senderWallet);
                 var balanceCheck = transactionService.ValidateBalance(
                     transaction,
@@ -270,7 +284,7 @@ while (true)
             for (var i = 0; i < 20; i++)
             {
                 var transactionsToMine =
-                    blockChainService.Mempool.PeekTransaction(5);
+                    blockChainService.Mempool.PeekTransactions(5);
 
                 if (transactionsToMine.Count == 0)
                 {
@@ -436,25 +450,8 @@ while (true)
         case "20":
             foreach (var wallet in walletService.Wallets)
             {
-                decimal balance = 0;
-
-                foreach (var block in blockChainService.Chain)
-                {
-                    foreach (var transaction in block.Transactions)
-                    {
-                        if (transaction.To == wallet.Address)
-                        {
-                            balance += transaction.Amount;
-                        }
-
-                        if (transaction.From == wallet.Address)
-                        {
-                            balance -= transaction.Amount;
-                        }
-                    }
-                }
-
-                Console.WriteLine($"{wallet.Name}: {balance}");
+                Console.WriteLine(
+                    $"{wallet.Name}: {blockChainService.GetBalance(wallet.Address)}");
             }
             break;
         case "21":
@@ -513,6 +510,7 @@ while (true)
                     demoAliceWallet.Address,
                     demoBobWallet.Address,
                     10,
+                    0,
                     demoAliceWallet);
 
                 var result =

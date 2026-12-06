@@ -67,6 +67,7 @@ public class DisplayService
         Console.WriteLine($"Data: {block.Data}");
         Console.WriteLine($"Timestamp: {block.TimeStamp}");
         Console.WriteLine($"Previous Hash: {block.PrevHash}");
+        Console.WriteLine($"Merkle Root: {block.MerkleRoot}");
         Console.WriteLine($"Block Hash: {block.Hash}");
         Console.WriteLine($"Author: {block.Author}");
         Console.WriteLine($"Nonce: {block.Nonce}");
@@ -74,12 +75,26 @@ public class DisplayService
         Console.WriteLine($"Attempts: {block.Attempts}");
         Console.WriteLine($"Mining Duration: {block.MiningDuration} seconds");
 
+        var coinbaseTransaction = block.Transactions
+            .FirstOrDefault(transaction => transaction.IsCoinbase);
+        if (coinbaseTransaction != null)
+        {
+            var totalFees = block.Transactions
+                .Where(transaction => !transaction.IsCoinbase)
+                .Sum(transaction => transaction.Fee);
+            var blockSubsidy = coinbaseTransaction.Amount - totalFees;
+            Console.WriteLine(
+                $"Miner reward: {blockSubsidy} + fees {totalFees} " +
+                $"= {coinbaseTransaction.Amount}");
+        }
+
         foreach (var transaction in block.Transactions)
         {
             Console.WriteLine(
                 $"Transaction ID {transaction.Id}" +
                 $"\tTransaction: From {transaction.From} " +
                 $"To {transaction.To} Amount {transaction.Amount}");
+            Console.WriteLine($"Fee: {transaction.Fee}");
         }
 
         Console.WriteLine(new string('-', 30));
@@ -106,6 +121,7 @@ public class DisplayService
                 $"From: {transaction.From}, " +
                 $"To: {transaction.To}, " +
                 $"Amount: {transaction.Amount}, " +
+                $"Fee: {transaction.Fee}, " +
                 $"Timestamp: {transaction.Timestamp}");
         }
     }
