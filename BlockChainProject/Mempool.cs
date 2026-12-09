@@ -31,7 +31,7 @@ public class Mempool
 
         if (_transactions.Any(t => t.Id == transaction.Id))
         {
-            return (false, "Transaction already exists in the mempool.");
+            return (false, "Транзакція вже є в мемпулі.");
         }
 
         _transactions.Add(transaction);
@@ -58,7 +58,7 @@ public class Mempool
         if (!_addedAt.TryGetValue(transaction.Id, out var addedAt))
         {
             throw new InvalidOperationException(
-                "Transaction is not waiting in the mempool.");
+                "Транзакція не очікує в мемпулі.");
         }
 
         return Stopwatch.GetElapsedTime(addedAt);

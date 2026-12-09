@@ -19,11 +19,11 @@ public class BlockChain
     private readonly TransactionService _transactionService = new();
     private readonly BalanceService _balanceService = new();
     private int _difficulty = 1;
-    private readonly decimal _miningReward = 10; // Награда за нахождение блока
+    private readonly decimal _miningReward = 10; // Винагорода за видобутий блок
     private const int HalvingInterval = 5;
     private int _maxTransactionsPerBlock = 4;
-    public readonly decimal _targetBlockTime = 2; // Целевое время для нахождения блока в секундах
-    public readonly int _adjustmentEveryNBlocks = 3; // Количество блоков, после которых будет происходить корректировка сложности
+    public readonly decimal _targetBlockTime = 2; // Цільовий час створення блока в секундах
+    public readonly int _adjustmentEveryNBlocks = 3; // Кількість блоків між коригуваннями складності
 
     public Mempool Mempool { get; private set; }
     private readonly WalletService _walletService;
@@ -44,10 +44,10 @@ public class BlockChain
         _hashingService = new HashingService();
         _miningService = new MiningService(_hashingService);
         _merkleService = new MerkleService(_hashingService);
-        _difficulty = difficulty; // Устанавливаем сложность майнинга (количество ведущих нулей)
+        _difficulty = difficulty; // Встановлюємо складність майнінгу (кількість початкових нулів)
         _walletService = new WalletService();
         Mempool = new Mempool(_transactionService);
-        AddGenesisBlock("Genesis Block");
+        AddGenesisBlock("Початковий блок");
 
     }
 
@@ -82,7 +82,7 @@ public class BlockChain
         if (string.IsNullOrWhiteSpace(minerAddress))
         {
             throw new ArgumentException(
-                "Miner address is required.",
+                "Потрібно вказати адресу майнера.",
                 nameof(minerAddress));
         }
 
@@ -102,7 +102,7 @@ public class BlockChain
         if (string.IsNullOrWhiteSpace(minerAddress))
         {
             throw new ArgumentException(
-                "Miner address is required.",
+                "Потрібно вказати адресу майнера.",
                 nameof(minerAddress));
         }
 
@@ -128,7 +128,7 @@ public class BlockChain
         if (transactions.Count + 1 > MaxTransactionsPerBlock)
         {
             throw new ArgumentException(
-                $"A block can contain at most {MaxTransactionsPerBlock} transactions, including coinbase.",
+                $"Блок може містити не більше {MaxTransactionsPerBlock} транзакцій, включно з винагородою за блок.",
                 nameof(transactions));
         }
 
@@ -140,19 +140,19 @@ public class BlockChain
             if (!transactionIds.Add(transaction.Id))
             {
                 throw new ArgumentException(
-                    $"Duplicate transaction Id: {transaction.Id}");
+                    $"Повторний ідентифікатор транзакції: {transaction.Id}");
             }
 
             var validationResult = _transactionService.ValidateTransaction(transaction);
             if (!validationResult.IsValid)
             {
                 throw new ArgumentException(
-                    $"Invalid transaction: {validationResult.ErrorMessage}");
+                    $"Недійсна транзакція: {validationResult.ErrorMessage}");
             }
             if (transaction.IsCoinbase)
             {
                 throw new ArgumentException(
-                    "Coinbase transactions can only be created while mining.");
+                    "Транзакції винагороди за блок можна створювати лише під час майнінгу.");
             }
 
             var balanceCheck = _transactionService.ValidateBalance(
@@ -162,7 +162,7 @@ public class BlockChain
             if (!balanceCheck.IsValid)
             {
                 throw new ArgumentException(
-                    $"Invalid transaction: {balanceCheck.ErrorMessage}");
+                    $"Недійсна транзакція: {balanceCheck.ErrorMessage}");
             }
         }
 
@@ -187,7 +187,7 @@ public class BlockChain
             Author = minerAddress
         };
 
-        newBlock.DifficultyAtMining = _difficulty; // Сохраняем текущую сложность майнинга в блоке
+        newBlock.DifficultyAtMining = _difficulty; // Зберігаємо поточну складність майнінгу в блоці
         await _miningService.MineBlockAsync(
             newBlock,
             _difficulty,
@@ -205,7 +205,7 @@ public class BlockChain
         if (expiredTransactions.Count > 0)
         {
             Console.WriteLine(
-                $"Expired transactions removed: {expiredTransactions.Count}");
+                $"Видалено прострочених транзакцій: {expiredTransactions.Count}");
         }
     }
 
@@ -252,7 +252,7 @@ public class BlockChain
     {
         if (string.IsNullOrWhiteSpace(data))
         {
-            throw new ArgumentException("Event data is required.", nameof(data));
+            throw new ArgumentException("Потрібно вказати дані події.", nameof(data));
         }
 
         var lastBlock = Chain[Chain.Count - 1];
@@ -365,13 +365,13 @@ public class BlockChain
             if (!HasValidMerkleRoot(currentBlock))
             {
                 errors.Add(
-                    $"Block {currentBlock.Index}: Merkle root mismatch.");
+                    $"Блок {currentBlock.Index}: корінь Меркла не збігається.");
             }
 
             if (currentBlock.Hash != expectedHash)
             {
                 errors.Add(
-                    $"Block {currentBlock.Index}: Hash mismatch.");
+                    $"Блок {currentBlock.Index}: хеш не збігається.");
             }
 
             if (i == 0)
@@ -379,7 +379,7 @@ public class BlockChain
                 if (currentBlock.PrevHash != "0")
                 {
                     errors.Add(
-                        $"Block {currentBlock.Index}: PreviousHash must be 0.");
+                        $"Блок {currentBlock.Index}: хеш попереднього блока має дорівнювати 0.");
                 }
             }
             else
@@ -388,7 +388,7 @@ public class BlockChain
                 if (currentBlock.PrevHash != previousBlock.Hash)
                 {
                     errors.Add(
-                        $"Block {currentBlock.Index}: PreviousHash mismatch.");
+                        $"Блок {currentBlock.Index}: хеш попереднього блока не збігається.");
                 }
             }
 
@@ -402,7 +402,7 @@ public class BlockChain
                 if (!validationResult.IsValid)
                 {
                     errors.Add(
-                        $"Block {currentBlock.Index}, Transaction " +
+                        $"Блок {currentBlock.Index}, транзакція " +
                         $"{transaction.Id}: {validationResult.ErrorMessage}");
                 }
 
@@ -411,9 +411,9 @@ public class BlockChain
                     previousBlockIndex != currentBlock.Index)
                 {
                     errors.Add(
-                        $"Block {currentBlock.Index}, Transaction " +
-                        $"{transaction.Id}: duplicate Transaction Id. " +
-                        $"It was already found in block {previousBlockIndex}.");
+                        $"Блок {currentBlock.Index}, транзакція " +
+                        $"{transaction.Id}: повторний ідентифікатор транзакції. " +
+                        $"Її вже знайдено в блоці {previousBlockIndex}.");
                 }
                 else
                 {
@@ -426,7 +426,7 @@ public class BlockChain
         }
 
         var mostActiveUser = userOperations.Count == 0
-            ? "No users"
+            ? "Немає користувачів"
             : userOperations
                 .OrderByDescending(item => item.Value)
                 .First()
@@ -436,22 +436,22 @@ public class BlockChain
             : userOperations[mostActiveUser];
 
         Console.WriteLine();
-        Console.WriteLine("Blockchain Audit Report:");
-        Console.WriteLine($"Blocks: {Chain.Count}");
-        Console.WriteLine($"Transactions: {totalTransactions}");
-        Console.WriteLine($"Total transfer amount: {totalAmount}");
+        Console.WriteLine("Звіт аудиту блокчейну:");
+        Console.WriteLine($"Кількість блоків: {Chain.Count}");
+        Console.WriteLine($"Кількість транзакцій: {totalTransactions}");
+        Console.WriteLine($"Загальна сума переказів: {totalAmount}");
         Console.WriteLine(
-            $"User with most operations: {mostActiveUser} " +
+            $"Найактивніший користувач: {mostActiveUser} " +
             $"({mostActiveUserOperations})");
 
         if (errors.Count == 0)
         {
-            Console.WriteLine("Blockchain result: VALID");
+            Console.WriteLine("Стан блокчейну: ДІЙСНИЙ");
         }
         else
         {
-            Console.WriteLine("Blockchain result: INVALID");
-            Console.WriteLine("Problems found:");
+            Console.WriteLine("Стан блокчейну: НЕДІЙСНИЙ");
+            Console.WriteLine("Знайдені проблеми:");
             foreach (var error in errors)
             {
                 Console.WriteLine($"- {error}");
@@ -484,7 +484,7 @@ public class BlockChain
         }
         else
         {
-            Console.WriteLine($"Block with index {Index} not found.");
+            Console.WriteLine($"Блок з індексом {Index} не знайдено.");
         }
     }
 
@@ -501,7 +501,7 @@ public class BlockChain
         }
         else
         {
-            Console.WriteLine($"No blocks found containing the text '{text}'.");
+            Console.WriteLine($"Не знайдено блоків із текстом '{text}'.");
         }
     }
 
@@ -520,29 +520,29 @@ public class BlockChain
             _difficulty++;
             if (showMessage)
             {
-                Console.WriteLine($"Difficulty increased to {_difficulty}");
+                Console.WriteLine($"Складність збільшено до {_difficulty}");
             }
         }
         else if (avgTime > _targetBlockTime)
         {
-            _difficulty = Math.Max(1, _difficulty - 1); // Сложность не может быть меньше 1
+            _difficulty = Math.Max(1, _difficulty - 1); // Складність не може бути меншою за 1
             if (showMessage)
             {
-                Console.WriteLine($"Difficulty decreased to {_difficulty}");
+                Console.WriteLine($"Складність зменшено до {_difficulty}");
             }
         }
     }
 
     public void PrintDifficultyHistory()
     {
-        Console.WriteLine("Difficulty History:");
+        Console.WriteLine("Історія складності:");
         foreach (var block in Chain)
         {
             Console.WriteLine(
-                $"Block Index: {block.Index}, " +
-                $"Difficulty: {block.DifficultyAtMining}, " +
-                $"Attempts: {block.Attempts}, " +
-                $"Mining Duration: {block.MiningDuration:F3} seconds");
+                $"Індекс блока: {block.Index}, " +
+                $"Складність: {block.DifficultyAtMining}, " +
+                $"Кількість спроб: {block.Attempts}, " +
+                $"Тривалість майнінгу: {block.MiningDuration:F3} с");
         }
     }
 
@@ -555,15 +555,15 @@ public class BlockChain
             if (!HasValidMerkleRoot(currentBlock))
             {
                 Console.WriteLine(
-                    $"Invalid block found at index {currentBlock.Index}: " +
-                    "Merkle root mismatch.");
+                    $"Недійсний блок з індексом {currentBlock.Index}: " +
+                    "корінь Меркла не збігається.");
                 return;
             }
 
-            // Проверка хеша текущего блока
+            // Перевіряємо хеш поточного блока
             if (currentBlock.Hash != _hashingService.ComputeBlockHash(currentBlock))
             {
-                Console.WriteLine($"Invalid block found at index {currentBlock.Index}: Hash mismatch.");
+                Console.WriteLine($"Недійсний блок з індексом {currentBlock.Index}: хеш не збігається.");
                 return;
             }
 
@@ -572,8 +572,8 @@ public class BlockChain
                 if (currentBlock.PrevHash != "0")
                 {
                     Console.WriteLine(
-                        $"Invalid block found at index {currentBlock.Index}: " +
-                        "Genesis previous hash mismatch.");
+                        $"Недійсний блок з індексом {currentBlock.Index}: " +
+                        "хеш попереднього початкового блока не збігається.");
                     return;
                 }
 
@@ -582,27 +582,27 @@ public class BlockChain
 
             var previousBlock = Chain[i - 1];
 
-            // Проверка хеша предыдущего блока
+            // Перевіряємо хеш попереднього блока
             if (currentBlock.PrevHash != previousBlock.Hash)
             {
-                Console.WriteLine($"Invalid block found at index {currentBlock.Index}: Previous hash mismatch.");
+                Console.WriteLine($"Недійсний блок з індексом {currentBlock.Index}: хеш попереднього блока не збігається.");
                 return;
             }
 
-            // Проверка Proof of Work
+            // Перевіряємо доказ виконання роботи (PoW)
             var target = new string(
                 MiningService.Target,
                 currentBlock.DifficultyAtMining);
             if (!currentBlock.Hash.StartsWith(target, StringComparison.Ordinal))
             {
                 Console.WriteLine(
-                    $"Invalid block found at index {currentBlock.Index}: " +
-                    "Proof of Work mismatch.");
+                    $"Недійсний блок з індексом {currentBlock.Index}: " +
+                    "доказ виконання роботи не збігається.");
                 return;
             }
         }
 
-        Console.WriteLine("No invalid blocks found in the chain.");
+        Console.WriteLine("У ланцюжку не знайдено недійсних блоків.");
     }
 
     private bool HasValidMerkleRoot(Block block)
@@ -618,13 +618,13 @@ public class BlockChain
             var transaction = block.Transactions.Find(t => t.Id == id);
             if (transaction != null)
             {
-                Console.WriteLine($"Transaction found in Block Index: {block.Index}");
+                Console.WriteLine($"Транзакцію знайдено в блоці з індексом {block.Index}");
                 Console.WriteLine(transaction);
                 return;
             }
         }
 
-        Console.WriteLine($"Transaction with Id {id} was not found.");
+        Console.WriteLine($"Транзакцію з ідентифікатором {id} не знайдено.");
     }
 
     public void FindTransactionsByUser(
@@ -632,6 +632,12 @@ public class BlockChain
         TransactionSearchMode searchMode)
     {
         var found = false;
+        var searchModeName = searchMode switch
+        {
+            TransactionSearchMode.Sent => "Надіслані",
+            TransactionSearchMode.Received => "Отримані",
+            _ => "Усі"
+        };
 
         foreach (var block in Chain)
         {
@@ -646,7 +652,7 @@ public class BlockChain
             if (transactions.Count > 0)
             {
                 found = true;
-                Console.WriteLine($"Transactions found in Block Index: {block.Index}");
+                Console.WriteLine($"Транзакції знайдено в блоці з індексом {block.Index}");
                 foreach (var transaction in transactions)
                 {
                     Console.WriteLine(transaction);
@@ -658,11 +664,11 @@ public class BlockChain
         if (!found)
         {
             Console.WriteLine(
-                $"No transactions found for user {user} with filter {searchMode}.");
+                $"Для користувача {user} не знайдено транзакцій за фільтром «{searchModeName}».");
         }
     }
 
-    // get balance
+    // Отримуємо баланс
     public decimal GetBalance(string address)
     {
         return _balanceService.GetBalance(address, Chain);
@@ -683,7 +689,7 @@ public class BlockChain
         {
             await AddBlock(
                 new List<Transaction>(demoTransactions[i..(i + 3)]),
-                "Miner");
+                "Майнер");
         }
     }
 
@@ -696,23 +702,23 @@ public class BlockChain
 
             if (!transactionIds.Add(transaction.Id))
             {
-                return false; // Duplicate transaction Id
+                return false; // Повторний ID транзакції
             }
 
             var validationResult = _transactionService.ValidateTransaction(transaction);
             if (!validationResult.IsValid)
             {
-                return false; // Invalid transaction
+                return false; // Недійсна транзакція
             }
 
             var balanceCheck = _transactionService.ValidateBalance(transaction, chain, transactions);
             if (!balanceCheck.IsValid)
             {
-                return false; // Insufficient balance
+                return false; // Недостатньо коштів
             }
         }
 
-        return true; // All transactions are valid
+        return true; // Усі транзакції дійсні
     }
 
 

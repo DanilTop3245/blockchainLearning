@@ -18,7 +18,7 @@ public class MiningService
         if (difficulty <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(difficulty),
-                "Difficulty must be greater than zero.");
+                "Складність має бути більшою за нуль.");
         }
 
         var target = new string(Target, difficulty);
@@ -31,9 +31,9 @@ public class MiningService
             if (hash.StartsWith(target, StringComparison.Ordinal))
             {
                 block.Hash = hash;
-                block.MiningDuration = (decimal)startTime.Elapsed.TotalSeconds; // Сохраняем количество итераций (nonce) как время майнинга
+                block.MiningDuration = (decimal)startTime.Elapsed.TotalSeconds; // Зберігаємо тривалість майнінгу в секундах
                 block.Attempts = nonce + 1;
-                Console.WriteLine($"Block mined! Nonce: {block.Nonce}, Hash: {block.Hash}");
+                Console.WriteLine($"Блок змайнено! Значення nonce: {block.Nonce}, хеш: {block.Hash}");
                 break;
             }
 
@@ -49,7 +49,7 @@ public class MiningService
         if (difficulty <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(difficulty),
-                "Difficulty must be greater than zero.");
+                "Складність має бути більшою за нуль.");
         }
 
         var target = new string(Target, difficulty);
@@ -93,8 +93,8 @@ public class MiningService
                         {
                             resultNonce = nonce;
                             resultHash = hash;
-                            block.Attempts = nonce + 1; // Сохраняем количество попыток майнинга
-                            block.MiningDuration = (decimal)startTime.Elapsed.TotalSeconds; // Сохраняем время майнинга в секундах
+                            block.Attempts = nonce + 1; // Зберігаємо кількість спроб майнінгу
+                            block.MiningDuration = (decimal)startTime.Elapsed.TotalSeconds; // Зберігаємо тривалість майнінгу в секундах
                             cancellation.Cancel();
                         }
                     }
@@ -111,7 +111,7 @@ public class MiningService
         if (showMiningDetails)
         {
             Console.WriteLine(
-                $"Block mined! Nonce: {block.Nonce}, Hash: {block.Hash}");
+                $"Блок змайнено! Значення nonce: {block.Nonce}, хеш: {block.Hash}");
         }
     }
 }

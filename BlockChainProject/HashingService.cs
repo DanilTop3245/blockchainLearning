@@ -7,7 +7,7 @@ public class HashingService
 {
     public string ComputeBlockHash(Block block)
     {
-        // Формируем хеш данных блока для хеширования
+        // Формуємо дані блока для обчислення хешу
         var blockData =
             $"{block.Index}{block.PrevHash}{block.TimeStamp}" +
             $"{block.MerkleRoot}{block.Data}{block.Author}" +
@@ -17,7 +17,7 @@ public class HashingService
 
     public string ComputeHash(string data)
     {
-        // В криптосумму SHA256 для обмена хешу
+        // Обчислюємо криптографічний хеш SHA256
         using (var sha256 = SHA256.Create())
         {
             var bytes = Encoding.UTF8.GetBytes(data);

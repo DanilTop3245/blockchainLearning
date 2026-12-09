@@ -45,8 +45,8 @@ public class Transaction
 
     public override string ToString()
     {
-        return $"Transaction ID: {Id}, From: {From}, To: {To}, " +
-            $"Amount: {Amount}, Fee: {Fee}, Timestamp: {Timestamp}";
+        return $"Ідентифікатор транзакції: {Id}, відправник: {From}, отримувач: {To}, " +
+            $"сума: {Amount}, комісія: {Fee}, часова позначка: {Timestamp}";
     }
 
     public byte[] GetDataToSign()
@@ -57,7 +57,7 @@ public class Transaction
 
     public static Transaction CreateCoinbaseTransaction(string minerAddress, decimal amount)
     {
-        var tx = new Transaction("Coinbase", minerAddress, amount, null, 0);
+        var tx = new Transaction("Винагорода за блок", minerAddress, amount, null, 0);
         tx.IsCoinbase = true;
         return tx;
     }

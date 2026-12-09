@@ -2,19 +2,19 @@ namespace BlockChainITStep;
 
 public class Block
 {
-    // Номер блока в цепочке
+    // Номер блока в ланцюжку
     public int Index { get; set; }
 
-    // Хеш текущего блока
+    // Хеш поточного блока
     public string Hash { get; set; } = string.Empty;
 
     public string Data { get; set; } = string.Empty;
 
-    // Данные блока
-    // список транзакций, которые будут храниться в блоке
+    // Дані блока
+    // Список транзакцій, які зберігатимуться в блоці
     public List<Transaction> Transactions { get; set; } = new();
 
-    // Хеш предыдущего блока
+    // Хеш попереднього блока
     public string PrevHash { get; set; } = string.Empty;
 
     public string MerkleRoot { get; set; } = string.Empty;
@@ -23,14 +23,14 @@ public class Block
 
     public string Author { get; set; } = string.Empty;
 
-    // Число, используемое для доказательства работы (Proof of Work)
+    // Число, що використовується для підтвердження виконання роботи
     public long Nonce { get; set; } 
 
     public decimal MiningDuration { get; set; } 
-    // Время, затраченное на майнинг блока в миллисекундах
+    // Час, витрачений на майнінг блока, у мілісекундах
     public int DifficultyAtMining { get; set; } 
-    // Сложность майнинга на момент создания блока
-    public long Attempts { get; set; } // Количество попыток майнинга блока
+    // Складність майнінгу на момент створення блока
+    public long Attempts { get; set; } // Кількість спроб майнінгу блока
 
 }
 

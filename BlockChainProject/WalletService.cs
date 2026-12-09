@@ -10,7 +10,7 @@ public class WalletService
         var privateKey = ecdsa.ExportECPrivateKey();
         var publicKey = ecdsa.ExportSubjectPublicKeyInfo();
 
-        var address = GetAddress(publicKey); // Use public key as address
+        var address = GetAddress(publicKey); // Адреса формується з відкритого ключа
         return new Wallet(name, address, publicKey, privateKey);
     }
 
@@ -39,14 +39,14 @@ public class WalletService
     {
         if (Wallets.Count == 0)
         {
-            Console.WriteLine("No wallets found.");
+            Console.WriteLine("Гаманців не знайдено.");
             return;
         }
 
         for (var i = 0; i < Wallets.Count; i++)
         {
             var wallet = Wallets[i];
-            Console.WriteLine($"{i + 1}. Name: {wallet.Name}, Address: {wallet.Address}");
+            Console.WriteLine($"{i + 1}. Ім'я: {wallet.Name}, адреса: {wallet.Address}");
         }
     }
 
@@ -59,7 +59,7 @@ public class WalletService
 
     public static bool IsValidAddress(string address)
     {
-        // Check if the address is a valid hexadecimal string of length 40
+        // Перевіряє, чи є адреса шістнадцятковим рядком завдовжки 40 символів
         return address.Length == 40 && address.All(c => Uri.IsHexDigit(c));
     }
 }

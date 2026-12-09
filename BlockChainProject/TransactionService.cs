@@ -36,17 +36,17 @@ public class TransactionService
         {
             if (string.IsNullOrWhiteSpace(transaction.To))
             {
-                return (false, "Coinbase recipient address is required.");
+                return (false, "Потрібна адреса отримувача винагороди за блок.");
             }
 
             if (transaction.Amount <= 0)
             {
-                return (false, "Coinbase transaction amount must be greater than zero.");
+                return (false, "Сума винагороди за блок має бути більшою за нуль.");
             }
 
             if (transaction.Fee != 0)
             {
-                return (false, "Coinbase transaction fee must be zero.");
+                return (false, "Комісія винагороди за блок має дорівнювати нулю.");
             }
 
             return (true, string.Empty);
@@ -54,51 +54,51 @@ public class TransactionService
 
         if (string.IsNullOrWhiteSpace(transaction.From))
         {
-            return (false, "Sender address is required.");
+            return (false, "Потрібна адреса відправника.");
         }
 
         if (string.IsNullOrWhiteSpace(transaction.To))
         {
-            return (false, "Recipient address is required.");
+            return (false, "Потрібна адреса отримувача.");
         }
 
         if (transaction.Amount <= 0)
         {
-            return (false, "Transaction amount must be greater than zero.");
+            return (false, "Сума транзакції має бути більшою за нуль.");
         }
 
         if (transaction.Fee < 0)
         {
-            return (false, "Transaction fee cannot be negative.");
+            return (false, "Комісія транзакції не може бути від'ємною.");
         }
 
         if (transaction.PublicKey == null || transaction.PublicKey.Length == 0)
         {
-            return (false, "Public key is required for signature verification.");
+            return (false, "Для перевірки підпису потрібен відкритий ключ.");
         }
         if (!_walletService.VerifySignature(transaction.GetDataToSign(), transaction.Signature, transaction.PublicKey))
         {
-            return (false, "Invalid signature.");
+            return (false, "Недійсний підпис.");
         }
         if (!WalletService.IsValidAddress(transaction.From))
         {
-            return (false, "Invalid sender address format.");
+            return (false, "Неправильний формат адреси відправника.");
         }
         if (!WalletService.IsValidAddress(transaction.To))
         {
-            return (false, "Invalid recipient address format.");
+            return (false, "Неправильний формат адреси отримувача.");
         }
         if(_walletService.GetAddress(transaction.PublicKey) != transaction.From)
         {
-            return (false, "Public key does not match the sender address.");
+            return (false, "Відкритий ключ не відповідає адресі відправника.");
         }
         if (transaction.Fee == 0)
         {
-            return (false, "Transaction fee must be greater than zero.");
+            return (false, "Комісія транзакції має бути більшою за нуль.");
         }
         if(transaction.Amount + transaction.Fee > decimal.MaxValue)
         {
-            return (false, "Transaction amount and fee exceed the maximum allowed value.");
+            return (false, "Сума транзакції разом із комісією перевищує допустиме значення.");
         }
 
         return (true, string.Empty);
@@ -130,7 +130,7 @@ public class TransactionService
                 chain,
                 otherPendingTransactions))
         {
-            return (false, "Insufficient balance for the transaction.");
+            return (false, "Недостатньо коштів для транзакції.");
         }
 
 
@@ -159,7 +159,7 @@ public class TransactionService
 
         if(!_balanceService.HasSufficientBalance(transaction.From, transaction.Amount, transaction.Fee, chain, mempool))
         {
-            return (false, "Insufficient balance for the transaction.");
+            return (false, "Недостатньо коштів для транзакції.");
         }
 
         return (true, string.Empty);

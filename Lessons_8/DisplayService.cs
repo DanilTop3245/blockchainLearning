@@ -6,10 +6,10 @@ public class DisplayService
     {
         ArgumentNullException.ThrowIfNull(blockChain);
 
-        Console.WriteLine($"Blockchain ({blockChain.Chain.Count} blocks):");
+        Console.WriteLine($"Блокчейн (блоків: {blockChain.Chain.Count}):");
         if (blockChain.Chain.Count == 0)
         {
-            Console.WriteLine("The blockchain is empty.");
+            Console.WriteLine("Блокчейн порожній.");
             return;
         }
 
@@ -23,10 +23,10 @@ public class DisplayService
     {
         ArgumentNullException.ThrowIfNull(mempool);
 
-        Console.WriteLine($"Mempool ({mempool.Count} transactions):");
+        Console.WriteLine($"Мемпул (транзакцій: {mempool.Count}):");
         if (mempool.Count == 0)
         {
-            Console.WriteLine("The mempool is empty.");
+            Console.WriteLine("Мемпул порожній.");
             return;
         }
 
@@ -34,7 +34,7 @@ public class DisplayService
         {
             Console.WriteLine(transaction);
             Console.WriteLine(
-                $"Waiting time: {mempool.GetWaitingTime(transaction).TotalSeconds:F1} seconds");
+                $"Час очікування: {mempool.GetWaitingTime(transaction).TotalSeconds:F1} с");
         }
 
         Console.WriteLine(new string('-', 30));
@@ -44,10 +44,10 @@ public class DisplayService
     {
         ArgumentNullException.ThrowIfNull(transactions);
 
-        Console.WriteLine($"Mempool ({transactions.Count} transactions):");
+        Console.WriteLine($"Мемпул (транзакцій: {transactions.Count}):");
         if (transactions.Count == 0)
         {
-            Console.WriteLine("The mempool is empty.");
+            Console.WriteLine("Мемпул порожній.");
             return;
         }
 
@@ -63,17 +63,17 @@ public class DisplayService
     {
         ArgumentNullException.ThrowIfNull(block);
 
-        Console.WriteLine($"Block Index: {block.Index}");
-        Console.WriteLine($"Data: {block.Data}");
-        Console.WriteLine($"Timestamp: {block.TimeStamp}");
-        Console.WriteLine($"Previous Hash: {block.PrevHash}");
-        Console.WriteLine($"Merkle Root: {block.MerkleRoot}");
-        Console.WriteLine($"Block Hash: {block.Hash}");
-        Console.WriteLine($"Author: {block.Author}");
-        Console.WriteLine($"Nonce: {block.Nonce}");
-        Console.WriteLine($"Difficulty: {block.DifficultyAtMining}");
-        Console.WriteLine($"Attempts: {block.Attempts}");
-        Console.WriteLine($"Mining Duration: {block.MiningDuration} seconds");
+        Console.WriteLine($"Індекс блока: {block.Index}");
+        Console.WriteLine($"Дані: {block.Data}");
+        Console.WriteLine($"Часова позначка: {block.TimeStamp}");
+        Console.WriteLine($"Хеш попереднього блока: {block.PrevHash}");
+        Console.WriteLine($"Корінь Меркла: {block.MerkleRoot}");
+        Console.WriteLine($"Хеш блока: {block.Hash}");
+        Console.WriteLine($"Автор: {block.Author}");
+        Console.WriteLine($"Значення nonce: {block.Nonce}");
+        Console.WriteLine($"Складність: {block.DifficultyAtMining}");
+        Console.WriteLine($"Кількість спроб: {block.Attempts}");
+        Console.WriteLine($"Тривалість майнінгу: {block.MiningDuration} с");
 
         var coinbaseTransaction = block.Transactions
             .FirstOrDefault(transaction => transaction.IsCoinbase);
@@ -84,17 +84,17 @@ public class DisplayService
                 .Sum(transaction => transaction.Fee);
             var blockSubsidy = coinbaseTransaction.Amount - totalFees;
             Console.WriteLine(
-                $"Miner reward: {blockSubsidy} + fees {totalFees} " +
+                $"Винагорода майнера: {blockSubsidy} + комісії {totalFees} " +
                 $"= {coinbaseTransaction.Amount}");
         }
 
         foreach (var transaction in block.Transactions)
         {
             Console.WriteLine(
-                $"Transaction ID {transaction.Id}" +
-                $"\tTransaction: From {transaction.From} " +
-                $"To {transaction.To} Amount {transaction.Amount}");
-            Console.WriteLine($"Fee: {transaction.Fee}");
+                $"Ідентифікатор транзакції {transaction.Id}" +
+                $"\tТранзакція: від {transaction.From} " +
+                $"до {transaction.To}, сума {transaction.Amount}");
+            Console.WriteLine($"Комісія: {transaction.Fee}");
         }
 
         Console.WriteLine(new string('-', 30));
@@ -109,20 +109,20 @@ public class DisplayService
 
         if (transactions.Count == 0)
         {
-            Console.WriteLine("No transactions found for this wallet.");
+            Console.WriteLine("Для цього гаманця транзакцій не знайдено.");
             return;
         }
 
-        Console.WriteLine($"Transaction history for wallet {wallet.Name}:");
+        Console.WriteLine($"Історія транзакцій гаманця {wallet.Name}:");
         foreach (var transaction in transactions)
         {
             Console.WriteLine(
-                $"Transaction ID: {transaction.Id}, " +
-                $"From: {transaction.From}, " +
-                $"To: {transaction.To}, " +
-                $"Amount: {transaction.Amount}, " +
-                $"Fee: {transaction.Fee}, " +
-                $"Timestamp: {transaction.Timestamp}");
+                $"Ідентифікатор транзакції: {transaction.Id}, " +
+                $"Відправник: {transaction.From}, " +
+                $"Отримувач: {transaction.To}, " +
+                $"Сума: {transaction.Amount}, " +
+                $"Комісія: {transaction.Fee}, " +
+                $"Часова позначка: {transaction.Timestamp}");
         }
     }
 }
