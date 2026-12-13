@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BlockChainProject")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+071bed0e172038e15472e530d02db3e44bc4476d")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+04a563d8701a24114fc6547ac615f61443a5c013")]
 [assembly: System.Reflection.AssemblyProductAttribute("BlockChainProject")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BlockChainProject")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

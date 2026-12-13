@@ -38,6 +38,8 @@ public class Transaction
         Timestamp = DateTime.Now;
     }
 
+    public Transaction() { }
+    
     public string ToRawString()
     {
         return $"{Id}-{From}-{To}-{Amount}-{Fee}-{Timestamp}";

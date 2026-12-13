@@ -816,4 +816,266 @@ public class BlockChain
     }
 
 
+    public int Difficulty => _difficulty;
+
+    public bool ValidateChain(List<Block> candidateChain)
+    {
+        if (candidateChain == null || candidateChain.Count == 0)
+        {
+            return false;
+        }
+
+        var genesisBlock = candidateChain[0];
+        if (genesisBlock.Index != 0 ||
+            genesisBlock.PrevHash != "0" ||
+            !HasValidMerkleRoot(genesisBlock) ||
+            genesisBlock.Hash != _hashingService.ComputeBlockHash(genesisBlock))
+        {
+            return false;
+        }
+
+        for (var i = 1; i < candidateChain.Count; i++)
+        {
+            if (!ValidateBlock(candidateChain[i], candidateChain.Take(i).ToList()))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public bool TryLoadChain(List<Block> candidateChain, int difficulty)
+    {
+        lock (this)
+        {
+            if (!ValidateChain(candidateChain))
+            {
+                return false;
+            }
+
+            Chain = candidateChain;
+            _difficulty = Math.Max(1, difficulty);
+            RevalidateMempool();
+            return true;
+        }
+    }
+
+    public bool TryReplaceChain(List<Block> candidateChain)
+    {
+        lock (this)
+        {
+            if (candidateChain == null ||
+                candidateChain.Count <= Chain.Count ||
+                !ValidateChain(candidateChain))
+            {
+                return false;
+            }
+
+            Chain = candidateChain;
+            _difficulty = Math.Max(1, candidateChain[^1].DifficultyAtMining);
+
+            var confirmedIds = Chain
+                .SelectMany(b => b.Transactions)
+                .Where(t => !t.IsCoinbase)
+                .Select(t => t.Id)
+                .ToHashSet(StringComparer.Ordinal);
+
+            var toRemove = Mempool.Pending
+                .Where(t => confirmedIds.Contains(t.Id))
+                .ToList();
+            Mempool.RemoveTransactions(toRemove);
+
+            RevalidateMempool();
+            return true;
+        }
+    }
+
+    public int LoadMempoolTransactions(List<Transaction> transactions)
+    {
+        if (transactions == null || transactions.Count == 0)
+        {
+            return 0;
+        }
+
+        lock (this)
+        {
+            var confirmedIds = Chain
+                .SelectMany(b => b.Transactions)
+                .Select(t => t.Id)
+                .ToHashSet(StringComparer.Ordinal);
+
+            var added = 0;
+            foreach (var tx in transactions)
+            {
+                if (tx == null || tx.IsCoinbase || confirmedIds.Contains(tx.Id))
+                {
+                    continue;
+                }
+
+                var balanceCheck = _transactionService.ValidateTransactionBalance(
+                    tx,
+                    Chain,
+                    Mempool.Pending.ToList());
+                if (!balanceCheck.IsValid)
+                {
+                    continue;
+                }
+
+                var addResult = Mempool.AddTransaction(tx);
+                if (addResult.isValid)
+                {
+                    added++;
+                }
+            }
+
+            return added;
+        }
+    }
+
+    public TransactionLookupResult SearchTransactionExplorer(string txId)
+    {
+        if (string.IsNullOrWhiteSpace(txId))
+        {
+            return new TransactionLookupResult("NotFound", null, null, null, 0);
+        }
+
+        lock (this)
+        {
+            foreach (var block in Chain)
+            {
+                var tx = block.Transactions.FirstOrDefault(t => t.Id == txId);
+                if (tx != null)
+                {
+                    var confirmations = Chain.Count - block.Index;
+                    return new TransactionLookupResult(
+                        "Confirmed",
+                        tx,
+                        block.Index,
+                        block.Hash,
+                        confirmations);
+                }
+            }
+
+            var pendingTx = Mempool.Pending.FirstOrDefault(t => t.Id == txId);
+            if (pendingTx != null)
+            {
+                return new TransactionLookupResult(
+                    "Pending",
+                    pendingTx,
+                    null,
+                    null,
+                    0);
+            }
+
+            return new TransactionLookupResult("NotFound", null, null, null, 0);
+        }
+    }
+
+    public MerkleProofResponse BuildMerkleProofResponse(string txId)
+    {
+        if (string.IsNullOrWhiteSpace(txId))
+        {
+            return new MerkleProofResponse { Status = "NotFound" };
+        }
+
+        lock (this)
+        {
+            foreach (var block in Chain)
+            {
+                var txIndex = block.Transactions.FindIndex(t => t.Id == txId);
+                if (txIndex != -1)
+                {
+                    var proof = _merkleService
+                        .BuildProof(block.Transactions, txIndex)
+                        .ToList();
+
+                    return new MerkleProofResponse
+                    {
+                        Status = "Confirmed",
+                        BlockIndex = block.Index,
+                        BlockHash = block.Hash,
+                        Transaction = block.Transactions[txIndex],
+                        Proof = proof
+                    };
+                }
+            }
+
+            if (Mempool.Pending.Any(t => t.Id == txId))
+            {
+                return new MerkleProofResponse { Status = "Pending" };
+            }
+
+            return new MerkleProofResponse { Status = "NotFound" };
+        }
+    }
+
+    public (bool IsValid, string Message) VerifyExternalMerkleProof(
+        MerkleProofResponse response)
+    {
+        if (response == null)
+        {
+            return (false, "Отримано порожню відповідь від вузла.");
+        }
+
+        if (response.Status == "NotFound")
+        {
+            return (false, "Транзакцію не знайдено на віддаленому вузлі.");
+        }
+
+        if (response.Status == "Pending")
+        {
+            return (false, "Транзакція ще перебуває у Mempool (не підтверджена в блоці).");
+        }
+
+        if (response.Transaction == null ||
+            response.BlockIndex == null ||
+            response.Proof == null)
+        {
+            return (false, "Неповні дані Merkle Proof.");
+        }
+
+        lock (this)
+        {
+            var localBlock = Chain.FirstOrDefault(b => b.Index == response.BlockIndex.Value);
+            if (localBlock == null)
+            {
+                return (false, $"Блок #{response.BlockIndex.Value} відсутній у локальному блокчейні. Спочатку синхронізуйте ланцюжок.");
+            }
+
+            if (!string.IsNullOrEmpty(response.BlockHash) &&
+                localBlock.Hash != response.BlockHash)
+            {
+                return (false, $"Хеш локального блоку #{localBlock.Index} не збігається з блоком віддаленого вузла.");
+            }
+
+            var verified = _merkleService.VerifyProof(
+                response.Transaction,
+                response.Proof,
+                localBlock.MerkleRoot);
+
+            return verified
+                ? (true, $"Merkle Proof ВАЛІДНИЙ! Транзакція {response.Transaction.Id} підтверджена в локальному блоці #{localBlock.Index}.")
+                : (false, "Merkle Proof НЕВАЛІДНИЙ: обчислений корінь не збігається з MerkleRoot локального блоку.");
+        }
+
+    }
+
+
+}
+
+public sealed record TransactionLookupResult(
+        string Status,
+        Transaction? Transaction,
+        int? BlockIndex,
+        string? BlockHash,
+        int Confirmations);
+
+public sealed class MerkleProofResponse
+{
+    public string Status { get; set; } = "NotFound";
+    public int? BlockIndex { get; set; }
+    public string? BlockHash { get; set; }
+    public Transaction? Transaction { get; set; }
+    public List<MerkleProofNode> Proof { get; set; } = new();
 }

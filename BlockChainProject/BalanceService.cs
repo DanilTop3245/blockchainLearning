@@ -20,8 +20,33 @@ public class BalanceService
                     balance += transaction.Amount;
                 }
             }
-        }   
+        }
         return balance;
+    }
+
+    public decimal GetReservedBalance(
+        string address,
+        IReadOnlyList<Transaction> mempool)
+    {
+        decimal reserved = 0;
+
+        foreach (var transaction in mempool)
+        {
+            if (transaction.From == address)
+            {
+                reserved += transaction.Amount + transaction.Fee;
+            }
+        }
+
+        return reserved;
+    }
+
+    public decimal GetAvailableBalance(
+        string address,
+        List<Block> chain,
+        IReadOnlyList<Transaction> mempool)
+    {
+        return GetBalance(address, chain) - GetReservedBalance(address, mempool);
     }
 
     public bool HasSufficientBalance(
@@ -31,16 +56,6 @@ public class BalanceService
         List<Block> chain,
         List<Transaction> mempool)
     {
-        var balance = GetBalance(address, chain);
-
-        foreach (var transaction in mempool)
-        {
-            if (transaction.From == address)
-            {
-                balance -= transaction.Amount + transaction.Fee;
-            }
-        }
-
-        return balance >= amount + fee;
+        return GetAvailableBalance(address, chain, mempool) >= amount + fee;
     }
 }

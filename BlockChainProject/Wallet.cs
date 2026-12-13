@@ -14,7 +14,12 @@ public class Wallet
         Address = address;
         PublicKey = publicKey;
         PrivateKey = privateKey;
-    }    
+    }
+    public Wallet()
+    {
+        PublicKey = Array.Empty<byte>();
+        PrivateKey = Array.Empty<byte>();
+    }
 
     public byte[] Sign(byte[] data)
     {
