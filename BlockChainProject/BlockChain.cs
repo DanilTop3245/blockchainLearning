@@ -75,7 +75,7 @@ public class BlockChain
         MineBlockAsync(minerAddress).GetAwaiter().GetResult();
     }
 
-    public async Task MineBlockAsync(
+    public async Task<Block> MineBlockAsync(
         string minerAddress,
         bool showMiningDetails = true)
     {
@@ -89,13 +89,13 @@ public class BlockChain
         PrintExpiredTransactionsRemoved(Mempool.RemoveExpiredTransactions());
         var transactionsToMine = Mempool.PeekTransactions(
             MaxTransactionsPerBlock - 1);
-        await AddBlockCore(
+        return await AddBlockCore(
             transactionsToMine,
             minerAddress,
             showMiningDetails);
     }
 
-    public async Task AddBlock(List<Transaction> transactions, string minerAddress)
+    public async Task<Block> AddBlock(List<Transaction> transactions, string minerAddress)
     {
         ArgumentNullException.ThrowIfNull(transactions);
 
@@ -117,10 +117,10 @@ public class BlockChain
                 !expiredTransactionIds.Contains(transaction.Id))
             .ToList();
 
-        await AddBlockCore(transactionsToMine, minerAddress);
+        return await AddBlockCore(transactionsToMine, minerAddress);
     }
 
-    private async Task AddBlockCore(
+    private async Task<Block> AddBlockCore(
         List<Transaction> transactions,
         string minerAddress,
         bool showMiningDetails = true)
@@ -197,6 +197,7 @@ public class BlockChain
             .Where(transaction => !transaction.IsCoinbase)
             .ToList());
         AdjustDifficulty(showMiningDetails);
+        return newBlock;
     }
 
     private static void PrintExpiredTransactionsRemoved(
@@ -274,40 +275,22 @@ public class BlockChain
 
     public bool IsValid()
     {
-        for (int i = 0; i < Chain.Count; i++)
+        if (Chain.Count == 0)
         {
-            var currentBlock = Chain[i];
-            if (!HasValidMerkleRoot(currentBlock))
-            {
-                return false;
-            }
+            return false;
+        }
 
-            var expectedHash = _hashingService.ComputeBlockHash(currentBlock);
+        var genesisBlock = Chain[0];
+        if (genesisBlock.PrevHash != "0" ||
+            !HasValidMerkleRoot(genesisBlock) ||
+            genesisBlock.Hash != _hashingService.ComputeBlockHash(genesisBlock))
+        {
+            return false;
+        }
 
-            if (currentBlock.Hash != expectedHash)
-            {
-                return false;
-            }
-
-            if (i == 0)
-            {
-                if (currentBlock.PrevHash != "0")
-                {
-                    return false;
-                }
-
-                continue;
-            }
-
-            var previousBlock = Chain[i - 1];
-            if (currentBlock.PrevHash != previousBlock.Hash)
-            {
-                return false;
-            }
-
-            var target = new string(MiningService.Target,
-                currentBlock.DifficultyAtMining);
-            if (!currentBlock.Hash.StartsWith(target, StringComparison.Ordinal))
+        for (var i = 1; i < Chain.Count; i++)
+        {
+            if (!ValidateBlock(Chain[i], Chain.Take(i).ToList()))
             {
                 return false;
             }
@@ -695,10 +678,44 @@ public class BlockChain
 
     public bool ValidateBlockTransaction(List<Transaction> transactions, List<Block> chain)
     {
+        if (transactions.Count == 0 ||
+            transactions.Count > MaxTransactionsPerBlock ||
+            chain.Count == 0 ||
+            transactions.Any(transaction => transaction == null))
+        {
+            return false;
+        }
+
         var transactionIds = new HashSet<string>(StringComparer.Ordinal);
+        var coinbaseTransactions = transactions
+            .Where(transaction => transaction != null && transaction.IsCoinbase)
+            .ToList();
+        if (coinbaseTransactions.Count != 1 || !transactions[0].IsCoinbase)
+        {
+            return false;
+        }
+
+        var expectedReward = _miningReward;
+        var minedBlockCount = Math.Max(0, chain.Count - 1);
+        for (var i = 0; i < minedBlockCount / HalvingInterval; i++)
+        {
+            expectedReward /= 2;
+        }
+
+        var totalFees = transactions
+            .Where(transaction => !transaction.IsCoinbase)
+            .Sum(transaction => transaction.Fee);
+        if (coinbaseTransactions[0].Amount != expectedReward + totalFees)
+        {
+            return false;
+        }
+
         foreach (var transaction in transactions)
         {
-            ArgumentNullException.ThrowIfNull(transaction);
+            if (transaction == null)
+            {
+                return false;
+            }
 
             if (!transactionIds.Add(transaction.Id))
             {
@@ -719,6 +736,83 @@ public class BlockChain
         }
 
         return true; // Усі транзакції дійсні
+    }
+
+    private bool ValidateBlock(Block block, List<Block> chain)
+    {
+        if (block == null ||
+            block.Transactions == null ||
+            block.Transactions.Count == 0 ||
+            chain.Count == 0 ||
+            block.Index != chain[^1].Index + 1 ||
+            block.DifficultyAtMining <= 0 ||
+            block.DifficultyAtMining > 64)
+        {
+            return false; // Блок або транзакції відсутні
+        }
+        if (!ValidateBlockTransaction(block.Transactions, chain))
+        {
+            return false; // Недійсні транзакції
+        }
+        if (block.PrevHash != chain[^1].Hash)
+        {
+            return false; // Хеш попереднього блока не збігається
+        }
+        if (block.Hash != _hashingService.ComputeBlockHash(block) ||
+            !block.Hash.StartsWith(
+                new string(MiningService.Target, block.DifficultyAtMining),
+                StringComparison.Ordinal) ||
+            block.MerkleRoot != _merkleService.ComputeMerkleRoot(block.Transactions))
+        {
+            return false; // Хеш, складність або корінь Меркла не збігаються
+        }
+
+        return true; // Блок дійсний
+    }
+
+    public bool TryAddBlock(Block block)
+    {
+        lock (this)
+        {
+            if (block == null ||
+                block.DifficultyAtMining != _difficulty ||
+                !ValidateBlock(block, Chain))
+            {
+                return false;
+            }
+
+            Chain.Add(block);
+            Mempool.RemoveTransactions(
+                block.Transactions
+                    .Where(transaction => !transaction.IsCoinbase)
+                    .ToList());
+            RevalidateMempool();
+            AdjustDifficulty(showMessage: false);
+            return true;
+        }
+    }
+
+    private void RevalidateMempool()
+    {
+        var pendingTransactions = Mempool.Pending.ToList();
+        var rejectedTransactions = new List<Transaction>();
+
+        foreach (var transaction in pendingTransactions)
+        {
+            var otherPendingTransactions = pendingTransactions
+                .Where(pendingTransaction =>
+                    pendingTransaction.Id != transaction.Id)
+                .ToList();
+            var validationResult = _transactionService.ValidateTransactionBalance(
+                transaction,
+                Chain,
+                otherPendingTransactions);
+            if (!validationResult.IsValid)
+            {
+                rejectedTransactions.Add(transaction);
+            }
+        }
+        Mempool.RemoveTransactions(rejectedTransactions);
     }
 
 

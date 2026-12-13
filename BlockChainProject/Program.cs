@@ -1,4 +1,5 @@
-﻿using BlockChainITStep;
+﻿using System.Net.Sockets;
+using BlockChainITStep;
 
 // var blockChainService = new BlockChain();
 // var displayService = new DisplayService();
@@ -88,6 +89,15 @@ var transactionService = new TransactionService();
 var walletService = new WalletService();
 var balanceService = new BalanceService();
 
+Console.WriteLine("Введіть порт свого вузла:");
+var port = int.Parse(Console.ReadLine()!);
+Console.WriteLine("Введіть порт іншого вузла:");
+var otherPort = int.Parse(Console.ReadLine()!);
+
+var p2pService = new P2pService(blockChainService, port);
+p2pService.AddPeer("127.0.0.1", otherPort);
+p2pService.StartListening();
+
 var bobWallet = walletService.CreateWallet("Bob");
 var aliceWallet = walletService.CreateWallet("Alice");
 walletService.AddWallet(bobWallet);
@@ -159,6 +169,7 @@ while (true)
     Console.WriteLine("26. Перевірка подвійного списання коштів");
     Console.WriteLine("27. Дерево Меркла та докази транзакцій (4/2/1)");
     Console.WriteLine("28. Перевірити замовлення на концерт");
+    Console.WriteLine("29. Перевірити вузли");
 
     var option = Console.ReadLine();
     PrintSeparator($"РЕЗУЛЬТАТ / ПУНКТ {option}");
@@ -171,7 +182,11 @@ while (true)
                 break;
             }
 
-            await blockChainService.MineBlockAsync(minerWallet.Address);
+            var newBlock = await blockChainService.MineBlockAsync(minerWallet.Address);
+            await p2pService.SendBroadcastAsync("Block", newBlock);
+            break;
+        case "29":
+            await p2pService.CheckPeersAsync();
             break;
         case "2":
             if (walletService.Wallets.Count < 2)
@@ -268,7 +283,27 @@ while (true)
                     break;
                 }
 
-                Console.WriteLine("Транзакцію додано.");
+                Console.WriteLine(
+                    $"Транзакцію додано до мемпулу. TxId: {transaction.Id}");
+                try
+                {
+                    await p2pService.SendBroadcastAsync(
+                        "Transaction",
+                        transaction);
+                    Console.WriteLine("Транзакцію надіслано іншому вузлу.");
+                }
+                catch (SocketException exception)
+                {
+                    Console.WriteLine(
+                        $"Не вдалося надіслати транзакцію іншому вузлу: " +
+                        exception.Message);
+                }
+                catch (IOException exception)
+                {
+                    Console.WriteLine(
+                        $"Помилка під час надсилання транзакції іншому вузлу: " +
+                        exception.Message);
+                }
             }
             catch (ArgumentException exception)
             {
